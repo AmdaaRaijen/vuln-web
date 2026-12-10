@@ -297,7 +297,9 @@ if ($path === '/pelajaran' && $method === 'GET') {
 }
 
 // DELIBERATE VULNERABILITY: Unsanitized SQL query function in search pelajaran endpoint
+// Hanya dapat diakses setelah login dengan minimal role siswa
 if ($path === '/pelajaran/search' && $method === 'GET') {
+    requireRole($pdo, ['siswa', 'guru', 'admin']);
     $q = (string) ($_GET['q'] ?? '');
     try {
         $results = searchPelajaranUnsanitized($pdo, $q);

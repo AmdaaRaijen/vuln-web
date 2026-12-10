@@ -63,7 +63,10 @@
   .search-frame { padding: var(--s-6); min-height: 540px; align-items: stretch; }
   @media (min-width: 1280px) { .search-frame { min-height: 676px; } }
   .search-frame > .ui-panel { width: 100%; padding: var(--s-5); display: flex; flex-direction: column; justify-content: flex-start; }
+  [hidden] { display: none !important; }
   .search-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-3); align-items: end; margin-bottom: var(--s-4); }
+  .search-gate { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; padding: var(--s-4); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); margin-bottom: var(--s-4); }
+  .search-gate p { margin: 0; font-size: var(--t-small); color: var(--ink); max-width: 34ch; }
   .search-form__field { display: grid; gap: var(--s-2); }
   .search-form__field label { font-size: var(--t-small); font-weight: 500; color: var(--ink); }
   .search-form__field input { height: 48px; padding: 0 var(--s-4); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); color: var(--ink); font: 400 var(--t-body)/1.4 var(--font-text); }
@@ -432,7 +435,11 @@
         </div>
         <div class="frame frame--split frame--lit search-frame span-6 start-7">
           <div class="ui ui-panel">
-            <form id="lesson-search-form" class="search-form" action="/api/pelajaran/search" method="get">
+            <div id="search-auth-gate" class="search-gate">
+              <p><strong>Pencarian Pelajaran Terbatas</strong><br>Masuk menggunakan akun siswa, guru, atau admin untuk mencari mata pelajaran.</p>
+              <a class="btn btn--primary" href="/login">Masuk untuk cari pelajaran</a>
+            </div>
+            <form id="lesson-search-form" class="search-form" action="/api/pelajaran/search" method="get" hidden>
               <div class="search-form__field">
                 <label for="q-mapel">Cari mata pelajaran, kode, atau kelas</label>
                 <input id="q-mapel" name="q" type="search" placeholder="Contoh: Jaringan, Matematika, atau X-IPA-1">
@@ -528,6 +535,7 @@
   const mapelList = document.getElementById('public-pelajaran-list');
   const statusEl = document.getElementById('search-status');
   const errorBox = document.getElementById('search-error-box');
+  const authGate = document.getElementById('search-auth-gate');
   const form = document.getElementById('lesson-search-form');
   const input = document.getElementById('q-mapel');
   let lastRows = [
@@ -625,8 +633,22 @@
     });
   }
 
+  async function checkSearchAccess() {
+    try {
+      const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
+      if (!res.ok) return;
+      const data = await res.json();
+      const role = data && data.authenticated && data.user ? data.user.role : '';
+      if (['siswa', 'guru', 'admin'].includes(role)) {
+        if (authGate) authGate.hidden = true;
+        if (form) form.hidden = false;
+      }
+    } catch (_) {}
+  }
+
   if (window.__PHP_API__) {
     loadOverview();
+    checkSearchAccess();
   }
 })();
 </script>
