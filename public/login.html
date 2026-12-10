@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Masuk Portal Akademik: SMA Nawa Prakarsa</title>
+<meta name="description" content="Halaman masuk portal akademik SMA Nawa Prakarsa untuk siswa, guru, dan tata usaha.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/portal-app.css">
+</head>
+<body class="auth-page">
+  <header class="auth-header">
+    <div class="auth-header__inner">
+      <a class="brand-link" href="/"><span class="brand-mark" aria-hidden="true"></span>SMA Nawa Prakarsa</a>
+      <a class="btn btn--secondary btn--sm" href="/">Beranda Sekolah</a>
+    </div>
+  </header>
+
+  <main class="auth-body">
+    <section class="auth-box" aria-labelledby="login-heading">
+      <div>
+        <span class="badge badge--accent" style="margin-bottom: 10px;">Portal Akademik 2026/2027</span>
+        <h1 id="login-heading">Masuk ke Akun Sekolah</h1>
+        <p class="muted" style="margin-top: 6px; font-size: 14px;">Gunakan akun siswa, guru, atau admin tata usaha untuk mengakses ruang kerja akademik Anda.</p>
+      </div>
+
+      <form id="login-form" class="form-grid" novalidate>
+        <div class="field">
+          <label for="username">Username, NIS, atau Email Sekolah</label>
+          <input id="username" name="username" type="text" autocomplete="username" required placeholder="Masukkan username atau NIS Anda">
+        </div>
+        <div class="field">
+          <label for="password">Kata Sandi</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required placeholder="Masukkan kata sandi">
+        </div>
+        <div id="login-feedback" class="alert" hidden role="status"></div>
+        <button class="btn btn--primary btn--full" type="submit">Masuk portal</button>
+      </form>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:14px;">
+        <a class="link" href="/reset-password">Lupa kata sandi siswa?</a>
+        <a class="muted" href="/">Lihat jadwal kelas</a>
+      </div>
+
+      <div class="auth-note">
+        <strong>Informasi Siswa Baru 2026/2027:</strong> Pendaftar angkatan 10 Mei 2026 menggunakan format username <span class="mono">yyyymmnomorurut</span>. Segera perbarui kata sandi awal Anda setelah masuk pertama kali melalui menu Profil.
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { api, showAlert, loadLogoSetting } from './assets/portal-app.js';
+
+    loadLogoSetting();
+
+    api('/api/auth/me').then((res) => {
+      if (res.data && res.data.authenticated && res.data.user) {
+        window.location.href = '/' + res.data.user.role;
+      }
+    });
+
+    const form = document.getElementById('login-form');
+    const feedback = document.getElementById('login-feedback');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      feedback.hidden = false;
+      feedback.className = 'alert';
+      feedback.textContent = 'Memeriksa kredensial akun...';
+
+      const res = await api('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({
+          username: document.getElementById('username').value.trim(),
+          password: document.getElementById('password').value,
+        }),
+      });
+
+      if (!res.ok) {
+        showAlert(feedback, false, res.data.error || 'Username atau kata sandi salah.');
+        return;
+      }
+
+      showAlert(feedback, true, 'Berhasil masuk. Mengalihkan ke portal ' + res.data.user.role + '...');
+      window.location.href = '/' + res.data.user.role;
+    });
+  </script>
+</body>
+</html>

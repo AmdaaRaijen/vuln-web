@@ -1,0 +1,29 @@
+# Lingkungan & kredensial lokal
+.env
+.env.local
+.env.*.local
+
+# Database SQLite & file sementara
+data/*.db
+data/*.db-shm
+data/*.db-wal
+data/*.sqlite*
+
+# File unggahan user / payload lab
+public/uploads/*
+!public/uploads/.gitkeep
+!data/.gitkeep
+
+# Dependensi Composer (diinstall via composer install)
+/vendor/
+
+# Tooling lokal, cache & arsip build
+.agents/
+.taste-skill/
+shots/
+skills-lock.json
+*.zip
+*.tar.gz
+*.log
+.DS_Store
+Thumbs.db

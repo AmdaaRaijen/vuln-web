@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portal Siswa: SMA Nawa Prakarsa</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/portal-app.css">
+</head>
+<body>
+<div class="ws-shell">
+  <aside id="ws-sidebar" class="ws-sidebar" aria-label="Menu Siswa">
+    <div>
+      <div class="ws-brand">
+        <a class="brand-link" href="/"><span class="brand-mark" aria-hidden="true"></span>SMA Nawa Prakarsa</a>
+        <span class="ws-role-tag">Portal Siswa</span>
+      </div>
+      <nav class="ws-nav">
+        <a href="#kelas-saya" class="ws-nav__btn is-active" data-section="kelas-saya" data-title="Ringkasan Kelas Saya">Kelas &amp; Jadwal Saya</a>
+        <a href="#cari-mapel" class="ws-nav__btn" data-section="cari-mapel" data-title="Pencarian Pelajaran &amp; Materi">Pelajaran &amp; Materi</a>
+        <a href="#semua-kelas" class="ws-nav__btn" data-section="semua-kelas" data-title="Informasi Seluruh Kelas">Informasi Kelas</a>
+        <a href="#profil" class="ws-nav__btn" data-section="profil" data-title="Profil Akun Siswa">Profil Saya</a>
+      </nav>
+    </div>
+    <div class="ws-user">
+      <div class="ws-user__info">
+        <strong id="ws-user-name">Memuat...</strong>
+        <span id="ws-user-meta">-</span>
+      </div>
+      <button type="button" id="ws-logout-btn" class="btn btn--secondary btn--sm btn--full">Keluar akun</button>
+    </div>
+  </aside>
+
+  <main class="ws-main">
+    <header class="ws-topbar">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <button type="button" id="ws-mobile-toggle" class="btn btn--secondary btn--sm ws-mobile-toggle">Menu</button>
+        <div class="ws-topbar__title">
+          <h1 id="ws-page-title">Ringkasan Kelas Saya</h1>
+          <p id="ws-page-sub">Tahun Pelajaran 2026/2027 · SMA Nawa Prakarsa</p>
+        </div>
+      </div>
+      <a class="btn btn--secondary btn--sm" href="/">Beranda Sekolah</a>
+    </header>
+
+    <div class="ws-content">
+      <!-- SECTION 1: KELAS SAYA -->
+      <section id="sec-kelas-saya" class="ws-section">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-card__label">Kelas Aktif</span>
+            <strong class="kpi-card__val" id="sk-nama">-</strong>
+            <span class="kpi-card__sub" id="sk-ruang">-</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-card__label">Wali Kelas</span>
+            <strong class="kpi-card__val" style="font-size:18px;" id="sk-wali">-</strong>
+            <span class="kpi-card__sub" id="sk-jurusan">-</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-card__label">Teman Sekelas</span>
+            <strong class="kpi-card__val" id="sk-jumlah">-</strong>
+            <span class="kpi-card__sub">Siswa terdaftar</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-card__label">Mata Pelajaran Kelas</span>
+            <strong class="kpi-card__val" id="sk-mapel-count">-</strong>
+            <span class="kpi-card__sub">Semester Ganjil</span>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-card__head">
+            <div>
+              <h2>Jadwal Pelajaran Kelas Anda</h2>
+              <p>Klik tombol Lihat materi pada mata pelajaran untuk membaca ringkasan modul pembelajaran.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Kode</th><th>Mata Pelajaran</th><th>Guru Pengampu</th><th>Jadwal</th><th>JP</th><th>Materi</th></tr></thead>
+              <tbody id="sk-pelajaran-body"><tr><td colspan="6" class="muted">Memuat jadwal kelas...</td></tr></tbody>
+            </table>
+          </div>
+          <div id="sk-materi-reader" class="materi-reader" hidden>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+              <div>
+                <span class="badge badge--accent" id="skr-kode"></span>
+                <h3 style="margin:6px 0 0;font-size:18px;" id="skr-nama"></h3>
+              </div>
+              <button type="button" class="btn btn--secondary btn--sm" id="skr-close">Tutup</button>
+            </div>
+            <p class="muted" id="skr-desc" style="margin:0;font-size:14px;"></p>
+            <div class="materi-reader__body" id="skr-body"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 2: PENCARIAN PELAJARAN & MATERI -->
+      <section id="sec-cari-mapel" class="ws-section" hidden>
+        <div class="panel-card">
+          <div class="panel-card__head">
+            <div>
+              <h2>Cari Mata Pelajaran &amp; Materi Sekolah</h2>
+              <p>Telusuri seluruh pelajaran berdasarkan nama mata pelajaran, kode mapel, topik, atau kelas.</p>
+            </div>
+          </div>
+          <form id="siswa-search-form" class="search-bar">
+            <div class="field">
+              <label for="siswa-q">Kata Kunci Pencarian</label>
+              <input id="siswa-q" type="search" placeholder="Contoh: Keamanan Jaringan, Matematika, TKJ-301, atau X-IPA-1">
+            </div>
+            <button type="submit" class="btn btn--primary">Cari pelajaran</button>
+            <button type="button" id="siswa-reset-btn" class="btn btn--secondary">Semua mapel</button>
+          </form>
+          <div id="siswa-search-alert" class="alert" hidden role="status"></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Kode</th><th>Mata Pelajaran</th><th>Kelas</th><th>Guru Pengampu</th><th>Jadwal</th><th>JP</th><th>Aksi</th></tr></thead>
+              <tbody id="siswa-mapel-body"><tr><td colspan="7" class="muted">Memuat katalog pelajaran...</td></tr></tbody>
+            </table>
+          </div>
+          <div id="siswa-materi-reader" class="materi-reader" hidden>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+              <div>
+                <span class="badge badge--accent" id="smr-meta"></span>
+                <h3 style="margin:6px 0 0;font-size:18px;" id="smr-title"></h3>
+              </div>
+              <button type="button" class="btn btn--secondary btn--sm" id="smr-close">Tutup</button>
+            </div>
+            <p class="muted" id="smr-desc" style="margin:0;font-size:14px;"></p>
+            <div class="materi-reader__body" id="smr-body"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 3: INFORMASI KELAS -->
+      <section id="sec-semua-kelas" class="ws-section" hidden>
+        <div class="panel-card">
+          <div class="panel-card__head">
+            <div>
+              <h2>Daftar Rombongan Belajar</h2>
+              <p>Informasi ruang belajar, jurusan, wali kelas, dan jumlah siswa aktif di SMA Nawa Prakarsa.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Nama Kelas</th><th>Tingkat &amp; Jurusan</th><th>Ruang</th><th>Wali Kelas</th><th>Jumlah Siswa</th><th>Mata Pelajaran</th></tr></thead>
+              <tbody id="siswa-kelas-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 4: EDIT PROFIL -->
+      <section id="sec-profil" class="ws-section" hidden>
+        <div class="panel-card">
+          <div class="panel-card__head">
+            <div>
+              <h2>Edit Profil Siswa</h2>
+              <p id="prof-identity">Memuat identitas siswa...</p>
+            </div>
+            <span class="badge badge--accent">Siswa</span>
+          </div>
+          <form id="profile-form" class="form-grid">
+            <div class="form-row-2">
+              <div class="field"><label for="prof-nama">Nama Lengkap</label><input id="prof-nama" type="text" required></div>
+              <div class="field"><label for="prof-email">Email Sekolah</label><input id="prof-email" type="email" required></div>
+            </div>
+            <div class="form-row-2">
+              <div class="field"><label for="prof-telepon">Nomor Telepon</label><input id="prof-telepon" type="text"></div>
+              <div class="field"><label for="prof-alamat">Alamat Tempat Tinggal</label><input id="prof-alamat" type="text"></div>
+            </div>
+            <div class="field"><label for="prof-bio">Catatan / Minat Belajar</label><textarea id="prof-bio"></textarea></div>
+            <div class="form-row-2">
+              <div class="field"><label for="prof-cur-pass">Kata Sandi Saat Ini (isi jika ingin mengubah sandi)</label><input id="prof-cur-pass" type="password" autocomplete="current-password"></div>
+              <div class="field"><label for="prof-new-pass">Kata Sandi Baru (minimal 6 karakter)</label><input id="prof-new-pass" type="password" autocomplete="new-password"></div>
+            </div>
+            <div id="prof-feedback" class="alert" hidden role="status"></div>
+            <div class="btn-row"><button type="submit" class="btn btn--primary">Simpan perubahan profil</button></div>
+          </form>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script type="module">
+  import { esc, api, showAlert, applySiteLogo, requireRoleSession, wireWorkspaceShell, bindProfileForm } from './assets/portal-app.js';
+
+  let classLessons = [];
+  let searchLessons = [];
+
+  function renderClassLessons(rows) {
+    classLessons = rows || [];
+    const body = document.getElementById('sk-pelajaran-body');
+    if (!classLessons.length) {
+      body.innerHTML = '<tr><td colspan="6" class="muted">Belum ada jadwal pelajaran untuk kelas ini.</td></tr>';
+      return;
+    }
+    body.innerHTML = classLessons.map((p, i) => (
+      '<tr>' +
+      '<td class="mono">' + esc(p.kode) + '</td>' +
+      '<td><strong>' + esc(p.nama) + '</strong><br><span class="muted" style="font-size:13px;">' + esc(p.deskripsi) + '</span></td>' +
+      '<td>' + esc(p.nama_guru || '-') + '</td>' +
+      '<td>' + esc(p.jadwal || '-') + '</td>' +
+      '<td class="nowrap">' + esc(p.sks) + ' JP</td>' +
+      '<td><button type="button" class="btn btn--secondary btn--sm" data-sk-read="' + i + '">Lihat materi</button></td>' +
+      '</tr>'
+    )).join('');
+  }
+
+  function renderSearchLessons(rows) {
+    searchLessons = rows || [];
+    const body = document.getElementById('siswa-mapel-body');
+    if (!searchLessons.length) {
+      body.innerHTML = '<tr><td colspan="7" class="muted">Tidak ada mata pelajaran yang ditemukan.</td></tr>';
+      return;
+    }
+    body.innerHTML = searchLessons.map((p, i) => (
+      '<tr>' +
+      '<td class="mono">' + esc(p.kode) + '</td>' +
+      '<td><strong>' + esc(p.nama) + '</strong><br><span class="muted" style="font-size:13px;">' + esc(p.deskripsi) + '</span></td>' +
+      '<td>' + esc(p.nama_kelas || '-') + '</td>' +
+      '<td>' + esc(p.nama_guru || '-') + '</td>' +
+      '<td>' + esc(p.jadwal || '-') + '</td>' +
+      '<td class="nowrap">' + esc(p.sks) + ' JP</td>' +
+      '<td><button type="button" class="btn btn--secondary btn--sm" data-sm-read="' + i + '">Lihat materi</button></td>' +
+      '</tr>'
+    )).join('');
+  }
+
+  document.getElementById('sk-pelajaran-body').addEventListener('click', (e) => {
+    const idx = e.target.dataset.skRead;
+    if (idx === undefined) return;
+    const p = classLessons[Number(idx)];
+    if (!p) return;
+    document.getElementById('skr-kode').textContent = p.kode + ' · ' + (p.jadwal || '-');
+    document.getElementById('skr-nama').textContent = p.nama;
+    document.getElementById('skr-desc').textContent = p.deskripsi || '';
+    document.getElementById('skr-body').textContent = p.materi || 'Materi belum tersedia.';
+    document.getElementById('sk-materi-reader').hidden = false;
+  });
+  document.getElementById('skr-close').addEventListener('click', () => { document.getElementById('sk-materi-reader').hidden = true; });
+
+  document.getElementById('siswa-mapel-body').addEventListener('click', (e) => {
+    const idx = e.target.dataset.smRead;
+    if (idx === undefined) return;
+    const p = searchLessons[Number(idx)];
+    if (!p) return;
+    document.getElementById('smr-meta').textContent = p.kode + ' · ' + (p.nama_kelas || '-') + ' · ' + (p.nama_guru || '-');
+    document.getElementById('smr-title').textContent = p.nama;
+    document.getElementById('smr-desc').textContent = p.deskripsi || '';
+    document.getElementById('smr-body').textContent = p.materi || 'Materi belum tersedia.';
+    document.getElementById('siswa-materi-reader').hidden = false;
+  });
+  document.getElementById('smr-close').addEventListener('click', () => { document.getElementById('siswa-materi-reader').hidden = true; });
+
+  async function loadAll() {
+    const [ovRes, myRes] = await Promise.all([api('/api/public/overview'), api('/api/siswa/overview')]);
+    if (ovRes.ok) {
+      applySiteLogo(ovRes.data.site_logo || '');
+      renderSearchLessons(ovRes.data.pelajaran || []);
+      const kBody = document.getElementById('siswa-kelas-body');
+      kBody.innerHTML = (ovRes.data.kelas || []).map((k) => (
+        '<tr><td><strong>' + esc(k.nama) + '</strong></td>' +
+        '<td>Kelas ' + esc(k.tingkat) + ' · ' + esc(k.jurusan) + '</td>' +
+        '<td>' + esc(k.ruang) + '</td>' +
+        '<td>' + esc(k.wali_kelas_nama || '-') + '</td>' +
+        '<td>' + esc(k.jumlah_siswa) + ' siswa</td>' +
+        '<td>' + esc(k.jumlah_pelajaran) + ' mapel</td></tr>'
+      )).join('');
+    }
+    if (myRes.ok) {
+      const k = myRes.data.kelas;
+      const list = myRes.data.pelajaran_kelas || [];
+      if (k) {
+        document.getElementById('sk-nama').textContent = k.nama;
+        document.getElementById('sk-ruang').textContent = k.ruang;
+        document.getElementById('sk-wali').textContent = k.wali_kelas_nama || '-';
+        document.getElementById('sk-jurusan').textContent = 'Kelas ' + k.tingkat + ' · ' + k.jurusan;
+        document.getElementById('sk-jumlah').textContent = String(k.jumlah_siswa || 0);
+      }
+      document.getElementById('sk-mapel-count').textContent = String(list.length);
+      renderClassLessons(list);
+    }
+  }
+
+  document.getElementById('siswa-search-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const q = document.getElementById('siswa-q').value;
+    const alertEl = document.getElementById('siswa-search-alert');
+    const res = await api('/api/pelajaran/search?q=' + encodeURIComponent(q));
+    if (!res.ok) {
+      showAlert(alertEl, false, res.data.error || 'Terjadi kesalahan saat mencari pelajaran.');
+      renderSearchLessons([]);
+      return;
+    }
+    showAlert(alertEl, true, 'Ditemukan ' + res.data.count + ' mata pelajaran untuk "' + q + '".');
+    renderSearchLessons(res.data.results || []);
+  });
+
+  document.getElementById('siswa-reset-btn').addEventListener('click', () => {
+    document.getElementById('siswa-q').value = '';
+    document.getElementById('siswa-search-alert').hidden = true;
+    loadAll();
+  });
+
+  const user = await requireRoleSession('siswa');
+  if (user) {
+    wireWorkspaceShell(user);
+    bindProfileForm(user);
+    await loadAll();
+  }
+</script>
+</body>
+</html>

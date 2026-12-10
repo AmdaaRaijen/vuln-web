@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel Admin Tata Usaha: SMA Nawa Prakarsa</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/portal-app.css">
+</head>
+<body>
+<div class="ws-shell">
+  <aside id="ws-sidebar" class="ws-sidebar" aria-label="Menu Admin">
+    <div>
+      <div class="ws-brand">
+        <a class="brand-link" href="/"><span class="brand-mark" aria-hidden="true"></span>SMA Nawa Prakarsa</a>
+        <span class="ws-role-tag">Admin Tata Usaha</span>
+      </div>
+      <nav class="ws-nav">
+        <a href="#ringkasan" class="ws-nav__btn is-active" data-section="ringkasan" data-title="Ringkasan Sekolah">Ringkasan Sekolah</a>
+        <a href="#pengguna" class="ws-nav__btn" data-section="pengguna" data-title="Kelola Pengguna">Pengguna (Siswa, Guru, Admin)</a>
+        <a href="#kelas" class="ws-nav__btn" data-section="kelas" data-title="Kelola Kelas">Kelas &amp; Wali Kelas</a>
+        <a href="#pelajaran" class="ws-nav__btn" data-section="pelajaran" data-title="Kelola Mata Pelajaran">Mata Pelajaran</a>
+        <a href="#logo" class="ws-nav__btn" data-section="logo" data-title="Pengaturan Logo Website">Logo Website</a>
+        <a href="#logs" class="ws-nav__btn" data-section="logs" data-title="Log Aktivitas Sistem">Log Aktivitas</a>
+        <a href="#profil" class="ws-nav__btn" data-section="profil" data-title="Profil Admin">Profil Saya</a>
+      </nav>
+    </div>
+    <div class="ws-user">
+      <div class="ws-user__info">
+        <strong id="ws-user-name">Memuat...</strong>
+        <span id="ws-user-meta">-</span>
+      </div>
+      <button type="button" id="ws-logout-btn" class="btn btn--secondary btn--sm btn--full">Keluar akun</button>
+    </div>
+  </aside>
+
+  <main class="ws-main">
+    <header class="ws-topbar">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <button type="button" id="ws-mobile-toggle" class="btn btn--secondary btn--sm ws-mobile-toggle">Menu</button>
+        <div class="ws-topbar__title">
+          <h1 id="ws-page-title">Ringkasan Sekolah</h1>
+          <p>Tahun Pelajaran 2026/2027 · SMA Nawa Prakarsa</p>
+        </div>
+      </div>
+      <a class="btn btn--secondary btn--sm" href="/">Beranda Sekolah</a>
+    </header>
+
+    <div class="ws-content">
+      <!-- SECTION 1: RINGKASAN -->
+      <section id="sec-ringkasan" class="ws-section">
+        <div class="kpi-grid">
+          <div class="kpi-card"><span class="kpi-card__label">Siswa Terdaftar</span><strong class="kpi-card__val" id="akpi-siswa">0</strong><span class="kpi-card__sub">Angkatan 10 Mei 2026</span></div>
+          <div class="kpi-card"><span class="kpi-card__label">Guru Pengampu</span><strong class="kpi-card__val" id="akpi-guru">0</strong><span class="kpi-card__sub">Tenaga pendidik</span></div>
+          <div class="kpi-card"><span class="kpi-card__label">Rombongan Belajar</span><strong class="kpi-card__val" id="akpi-kelas">0</strong><span class="kpi-card__sub">Kelas aktif</span></div>
+          <div class="kpi-card"><span class="kpi-card__label">Mata Pelajaran</span><strong class="kpi-card__val" id="akpi-mapel">0</strong><span class="kpi-card__sub">Kurikulum 2026/2027</span></div>
+        </div>
+        <div class="panel-card">
+          <div class="panel-card__head"><div><h2>Aktivitas Terakhir Sekolah</h2><p>Catatan autentikasi dan perubahan data terbaru pada portal.</p></div></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Waktu</th><th>Peran</th><th>Pengguna</th><th>Aksi</th><th>Detail</th></tr></thead>
+              <tbody id="admin-recent-logs"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 2: CRUD PENGGUNA -->
+      <section id="sec-pengguna" class="ws-section" hidden>
+        <div class="panel-card">
+          <div class="panel-card__head"><div><h2 id="au-form-title">Tambah Pengguna Baru</h2><p>Kelola akun siswa, guru, dan admin tata usaha.</p></div></div>
+          <form id="admin-user-form" class="form-grid">
+            <input type="hidden" id="au-id">
+            <div class="form-row-2">
+              <div class="field"><label for="au-username">Username</label><input id="au-username" type="text" required></div>
+              <div class="field"><label for="au-nama">Nama Lengkap</label><input id="au-nama" type="text" required></div>
+            </div>
+            <div class="form-row-2">
+              <div class="field"><label for="au-email">Email</label><input id="au-email" type="email" required></div>
+              <div class="field"><label for="au-role">Peran</label><select id="au-role"><option value="siswa">Siswa</option><option value="guru">Guru</option><option value="admin">Admin</option></select></div>
+            </div>
+            <div class="form-row-2">
+              <div class="field"><label for="au-induk">Nomor Induk (NIS / NIP)</label><input id="au-induk" type="text"></div>
+              <div class="field"><label for="au-kelas">Kelas (khusus Siswa)</label><select id="au-kelas"></select></div>
+            </div>
+            <div class="form-row-2">
+              <div class="field"><label for="au-password">Kata Sandi (kosongkan saat edit jika tetap)</label><input id="au-password" type="password" placeholder="Default: Prakasa2026!!"></div>
+              <div class="field"><label for="au-telepon">Telepon</label><input id="au-telepon" type="text"></div>
+            </div>
+            <div id="au-feedback" class="alert" hidden role="status"></div>
+            <div class="btn-row">
+              <button type="submit" class="btn btn--primary" id="au-submit-btn">Simpan pengguna</button>
+              <button type="button" class="btn btn--secondary" id="au-cancel-btn" hidden>Batal edit</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-card__head">
+            <div><h2 id="au-list-title">Daftar Pengguna</h2><p>Saring berdasarkan peran, username, NIS, atau nama.</p></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <input id="au-filter-q" type="search" placeholder="Cari username / NIS / nama..." style="min-height:40px;padding:6px 12px;border:1px solid #cfd8dc;border-radius:8px;">
+              <select id="au-filter-role" style="min-height:40px;padding:6px 12px;border:1px solid #cfd8dc;border-radius:8px;">
+                <option value="">Semua peran</option><option value="siswa">Siswa</option><option value="guru">Guru</option><option value="admin">Admin</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Username</th><th>Nama Lengkap</th><th>Email</th><th>Peran</th><th>NIS / NIP</th><th>Kelas</th><th>Aksi</th></tr></thead>
+              <tbody id="admin-users-body"></tbody>
+            </table>
+          </div>
+          <div class="pager-bar">
+            <span id="au-page-info" class="muted" style="font-size:13px;"></span>
+            <div style="display:flex;gap:8px;">
+              <button type="button" class="btn btn--secondary btn--sm" id="au-prev-btn">Sebelumnya</button>
+              <button type="button" class="btn btn--secondary btn--sm" id="au-next-btn">Berikutnya</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 3: CRUD KELAS -->
+      <section id="sec-kelas" class="ws-section" hidden>
+        <div class="panel-card">
+          <div class="panel-card__head"><div><h2 id="ak-form-title">Tambah Kelas Baru</h2><p>Atur rombel kelas, ruang, kapasitas, dan wali kelas.</p></div></div>
+          <form id="admin-kelas-form" class="form-grid">
+            <input type="hidden" id="ak-id">
+            <div class="form-row-2">
+              <div class="field"><label for="ak-nama">Nama Kelas</label><input id="ak-nama" type="text" required placeholder="Contoh: X-IPA-2"></div>
+              <div class="field"><label for="ak-tingkat">Tingkat</label><input id="ak-tingkat" type="text" required placeholder="X / XI / XII"></div>
+            </div>
+            <div class="form-row-2">
+              <div class="field"><label for="ak-jurusan">Jurusan / Peminatan</label><input id="ak-jurusan" type="text" required></div>
+              <div class="field"><label for="ak-ruang">Ruang Kelas</label><input id="ak-ruang" type="text" required></div>
+            </div>
+            <div class="form-row-2">
+              <div class="field"><label for="ak-kapasitas">Kapasitas</label><input id="ak-kapasitas" type="number" min="1" value="32"></div>
+              <div class="field"><label for="ak-tahun">Tahun Ajaran</label><input id="ak-tahun" type="text" value="2026/2027"></div>
+            </div>
+            <div class="field"><label for="ak-wali">Wali Kelas</label><select id="ak-wali"></select></div>
+            <div id="ak-feedback" class="alert" hidden role="status"></div>
+            <div class="btn-row">
+              <button type="submit" class="btn btn--primary" id="ak-submit-btn">Simpan kelas</button>
+              <button type="button" class="btn btn--secondary" id="ak-cancel-btn" hidden>Batal edit</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-card__head"><div><h2>Daftar Kelas Sekolah</h2></div></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Kelas</th><th>Tingkat</th><th>Jurusan</th><th>Ruang</th><th>Wali Kelas</th><th>Kapasitas</th><th>Aksi</th></tr></thead>
+              <tbody id="admin-kelas-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 4: CRUD PELAJARAN -->
+      <section id="sec-pelajaran" class="ws-section" hidden>
+        <div class="panel-card">
+          <div class="panel-card__head"><div><h2 id="ap-form-title">Tambah Mata Pelajaran</h2><p>Tetapkan kode mapel, guru pengampu, kelas, jadwal, dan materi pembelajaran.</p></div></div>
+          <form id="admin-pelajaran-form" class="form-grid">
+            <input type="hidden" id="ap-id">
+            <div class="form-row-2">
+              <div class="field"><label for="ap-kode">Kode Mapel</label><input id="ap-kode" type="text" required></div>
+              <div class="field"><label for="ap-nama">Nama Pelajaran</label><input id="ap-nama" type="text" required></div>
+            </div>
+            <div class="form-row-2">
+              <div class="field"><label for="ap-guru">Guru Pengampu</label><select id="ap-guru"></select></div>
+              <div class="field"><label for="ap-kelas">Kelas</label><select id="ap-kelas"></select></div>
+            </div>
+            <div class="form-row-2">
+              <div class="field"><label for="ap-jadwal">Jadwal</label><input id="ap-jadwal" type="text"></div>
+              <div class="field"><label for="ap-sks">JP</label><input id="ap-sks" type="number" min="1" max="10" value="3"></div>
+            </div>
+            <div class="field"><label for="ap-deskripsi">Deskripsi</label><input id="ap-deskripsi" type="text"></div>
+            <div class="field"><label for="ap-materi">Materi Pembelajaran</label><textarea id="ap-materi"></textarea></div>
+            <div id="ap-feedback" class="alert" hidden role="status"></div>
+            <div class="btn-row">
+              <button type="submit" class="btn btn--primary" id="ap-submit-btn">Simpan pelajaran</button>
+              <button type="button" class="btn btn--secondary" id="ap-cancel-btn" hidden>Batal edit</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-card__head"><div><h2>Daftar Mata Pelajaran</h2></div></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Kode</th><th>Nama</th><th>Kelas</th><th>Guru</th><th>Jadwal</th><th>JP</th><th>Aksi</th></tr></thead>
+              <tbody id="admin-pelajaran-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 5: PENGATURAN LOGO WEBSITE (Tanpa Pengecekan Ekstensi) -->
+      <section id="sec-logo" class="ws-section" hidden>
+        <div class="panel-card">
+          <div class="panel-card__head">
+            <div>
+              <h2>Identitas &amp; Logo Website Sekolah</h2>
+              <p>Unggah berkas logo resmi SMA Nawa Prakarsa untuk ditampilkan di seluruh halaman portal sekolah.</p>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:16px;padding:16px;border:1px solid #e1e7ea;border-radius:10px;background:#f7f9fa;">
+            <img id="admin-logo-preview" src="favicon.svg" alt="Pratinjau logo sekolah" style="width:52px;height:52px;object-fit:contain;border-radius:8px;background:#ffffff;padding:6px;border:1px solid #dbe2e5;">
+            <div>
+              <strong style="display:block;">Logo Aktif Saat Ini</strong>
+              <span id="admin-logo-path" class="muted mono">Logo bawaan sekolah</span>
+            </div>
+          </div>
+          <form id="admin-logo-form" class="form-grid" enctype="multipart/form-data">
+            <div class="field">
+              <label for="admin-logo-file">Berkas Logo Sekolah</label>
+              <input id="admin-logo-file" name="logo" type="file" required>
+            </div>
+            <div id="al-feedback" class="alert" hidden role="status"></div>
+            <div class="btn-row">
+              <button type="submit" class="btn btn--primary">Simpan logo baru</button>
+              <button type="button" class="btn btn--secondary" id="al-reset-btn">Kembalikan logo bawaan</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- SECTION 6: LOG AKTIVITAS -->
+      <section id="sec-logs" class="ws-section" hidden>
+        <div class="panel-card">
+          <div class="panel-card__head"><div><h2>Riwayat Aktivitas Sistem</h2><p>60 catatan aktivitas autentikasi dan manajemen data terakhir.</p></div></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Waktu</th><th>Peran</th><th>Pengguna</th><th>Aksi</th><th>Detail</th></tr></thead>
+              <tbody id="admin-logs-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 7: PROFIL ADMIN -->
+      <section id="sec-profil" class="ws-section" hidden>
+        <div class="panel-card">
+          <div class="panel-card__head">
+            <div><h2>Edit Profil Admin</h2><p id="prof-identity">Memuat identitas admin...</p></div>
+            <span class="badge badge--accent">Admin</span>
+          </div>
+          <form id="profile-form" class="form-grid">
+            <div class="form-row-2">
+              <div class="field"><label for="prof-nama">Nama Lengkap</label><input id="prof-nama" type="text" required></div>
+              <div class="field"><label for="prof-email">Email</label><input id="prof-email" type="email" required></div>
+            </div>
+            <div class="form-row-2">
+              <div class="field"><label for="prof-telepon">Telepon</label><input id="prof-telepon" type="text"></div>
+              <div class="field"><label for="prof-alamat">Alamat</label><input id="prof-alamat" type="text"></div>
+            </div>
+            <div class="field"><label for="prof-bio">Catatan Jabatan</label><textarea id="prof-bio"></textarea></div>
+            <div class="form-row-2">
+              <div class="field"><label for="prof-cur-pass">Kata Sandi Saat Ini</label><input id="prof-cur-pass" type="password" autocomplete="current-password"></div>
+              <div class="field"><label for="prof-new-pass">Kata Sandi Baru (minimal 6 karakter)</label><input id="prof-new-pass" type="password" autocomplete="new-password"></div>
+            </div>
+            <div id="prof-feedback" class="alert" hidden role="status"></div>
+            <div class="btn-row"><button type="submit" class="btn btn--primary">Simpan perubahan profil</button></div>
+          </form>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script type="module">
+  import { esc, api, showAlert, applySiteLogo, requireRoleSession, wireWorkspaceShell, bindProfileForm } from './assets/portal-app.js';
+
+  let allUsers = [];
+  let allKelas = [];
+  let allPelajaran = [];
+  let userPage = 1;
+  const USER_PAGE_SIZE = 25;
+
+  function populateSelects() {
+    const kelasOpts = '<option value="">-- Pilih Kelas --</option>' +
+      allKelas.map((k) => '<option value="' + esc(k.id) + '">' + esc(k.nama) + ' (' + esc(k.ruang) + ')</option>').join('');
+    ['au-kelas', 'ap-kelas'].forEach((id) => { const el = document.getElementById(id); if (el) el.innerHTML = kelasOpts; });
+
+    const gurus = allUsers.filter((u) => u.role === 'guru');
+    const guruOpts = '<option value="">-- Pilih Guru --</option>' +
+      gurus.map((g) => '<option value="' + esc(g.id) + '">' + esc(g.nama_lengkap) + '</option>').join('');
+    ['ak-wali', 'ap-guru'].forEach((id) => { const el = document.getElementById(id); if (el) el.innerHTML = guruOpts; });
+  }
+
+  function renderUsersTable() {
+    const q = (document.getElementById('au-filter-q').value || '').trim().toLowerCase();
+    const roleFilter = document.getElementById('au-filter-role').value;
+    const filtered = allUsers.filter((u) => {
+      if (roleFilter && u.role !== roleFilter) return false;
+      if (!q) return true;
+      return (u.username || '').toLowerCase().includes(q) ||
+        (u.nama_lengkap || '').toLowerCase().includes(q) ||
+        (u.nomor_induk || '').toLowerCase().includes(q) ||
+        (u.email || '').toLowerCase().includes(q);
+    });
+    const totalPages = Math.max(1, Math.ceil(filtered.length / USER_PAGE_SIZE));
+    if (userPage > totalPages) userPage = totalPages;
+    const slice = filtered.slice((userPage - 1) * USER_PAGE_SIZE, userPage * USER_PAGE_SIZE);
+
+    document.getElementById('au-list-title').textContent = 'Daftar Pengguna (' + filtered.length + ')';
+    document.getElementById('au-page-info').textContent = 'Halaman ' + userPage + ' dari ' + totalPages;
+    document.getElementById('au-prev-btn').disabled = userPage <= 1;
+    document.getElementById('au-next-btn').disabled = userPage >= totalPages;
+
+    const body = document.getElementById('admin-users-body');
+    body.innerHTML = slice.length ? slice.map((u) => (
+      '<tr>' +
+      '<td class="mono">' + esc(u.username) + '</td>' +
+      '<td><strong>' + esc(u.nama_lengkap) + '</strong></td>' +
+      '<td class="mono">' + esc(u.email) + '</td>' +
+      '<td><span class="badge">' + esc(u.role) + '</span></td>' +
+      '<td class="mono">' + esc(u.nomor_induk || '-') + '</td>' +
+      '<td>' + esc(u.nama_kelas || '-') + '</td>' +
+      '<td class="tbl-actions">' +
+        '<button type="button" class="btn btn--secondary btn--sm" data-au-edit="' + esc(u.id) + '">Edit</button>' +
+        '<button type="button" class="btn btn--danger btn--sm" data-au-del="' + esc(u.id) + '">Hapus</button>' +
+      '</td></tr>'
+    )).join('') : '<tr><td colspan="7" class="muted">Tidak ada pengguna ditemukan.</td></tr>';
+  }
+
+  async function loadAll() {
+    const [ovRes, uRes, kRes, pRes, lRes] = await Promise.all([
+      api('/api/public/overview'),
+      api('/api/admin/users'),
+      api('/api/admin/kelas'),
+      api('/api/admin/pelajaran'),
+      api('/api/admin/logs'),
+    ]);
+
+    if (ovRes.ok) {
+      applySiteLogo(ovRes.data.site_logo || '');
+      document.getElementById('akpi-siswa').textContent = String(ovRes.data.stats?.siswa || 0);
+      document.getElementById('akpi-guru').textContent = String(ovRes.data.stats?.guru || 0);
+      document.getElementById('akpi-kelas').textContent = String(ovRes.data.stats?.kelas || 0);
+      document.getElementById('akpi-mapel').textContent = String(ovRes.data.stats?.pelajaran || 0);
+    }
+    if (uRes.ok) {
+      allUsers = uRes.data.users || [];
+      renderUsersTable();
+    }
+    if (kRes.ok) {
+      allKelas = kRes.data.kelas || [];
+      document.getElementById('admin-kelas-body').innerHTML = allKelas.map((k) => (
+        '<tr><td><strong>' + esc(k.nama) + '</strong></td><td>' + esc(k.tingkat) + '</td><td>' + esc(k.jurusan) + '</td><td>' + esc(k.ruang) + '</td><td>' + esc(k.wali_kelas_nama || '-') + '</td><td>' + esc(k.kapasitas) + '</td>' +
+        '<td class="tbl-actions"><button type="button" class="btn btn--secondary btn--sm" data-ak-edit="' + esc(k.id) + '">Edit</button><button type="button" class="btn btn--danger btn--sm" data-ak-del="' + esc(k.id) + '">Hapus</button></td></tr>'
+      )).join('');
+    }
+    if (pRes.ok) {
+      allPelajaran = pRes.data.pelajaran || [];
+      document.getElementById('admin-pelajaran-body').innerHTML = allPelajaran.map((p) => (
+        '<tr><td class="mono">' + esc(p.kode) + '</td><td><strong>' + esc(p.nama) + '</strong></td><td>' + esc(p.nama_kelas || '-') + '</td><td>' + esc(p.nama_guru || '-') + '</td><td>' + esc(p.jadwal || '-') + '</td><td>' + esc(p.sks) + '</td>' +
+        '<td class="tbl-actions"><button type="button" class="btn btn--secondary btn--sm" data-ap-edit="' + esc(p.id) + '">Edit</button><button type="button" class="btn btn--danger btn--sm" data-ap-del="' + esc(p.id) + '">Hapus</button></td></tr>'
+      )).join('');
+    }
+    if (lRes.ok) {
+      const logs = lRes.data.logs || [];
+      const rowsHtml = logs.map((l) => (
+        '<tr><td class="mono">' + esc(l.created_at) + '</td><td><span class="badge">' + esc(l.actor_role) + '</span></td><td>' + esc(l.actor_username || '-') + '</td><td class="mono">' + esc(l.action) + '</td><td>' + esc(l.detail) + '</td></tr>'
+      )).join('');
+      document.getElementById('admin-logs-body').innerHTML = rowsHtml;
+      document.getElementById('admin-recent-logs').innerHTML = logs.slice(0, 8).map((l) => (
+        '<tr><td class="mono">' + esc(l.created_at) + '</td><td><span class="badge">' + esc(l.actor_role) + '</span></td><td>' + esc(l.actor_username || '-') + '</td><td class="mono">' + esc(l.action) + '</td><td>' + esc(l.detail) + '</td></tr>'
+      )).join('');
+    }
+    populateSelects();
+  }
+
+  document.getElementById('au-filter-q').addEventListener('input', () => { userPage = 1; renderUsersTable(); });
+  document.getElementById('au-filter-role').addEventListener('change', () => { userPage = 1; renderUsersTable(); });
+  document.getElementById('au-prev-btn').addEventListener('click', () => { if (userPage > 1) { userPage--; renderUsersTable(); } });
+  document.getElementById('au-next-btn').addEventListener('click', () => { userPage++; renderUsersTable(); });
+
+  // CRUD User
+  function resetUserForm() {
+    document.getElementById('au-id').value = '';
+    document.getElementById('admin-user-form').reset();
+    document.getElementById('au-form-title').textContent = 'Tambah Pengguna Baru';
+    document.getElementById('au-submit-btn').textContent = 'Simpan pengguna';
+    document.getElementById('au-cancel-btn').hidden = true;
+  }
+  document.getElementById('au-cancel-btn').addEventListener('click', resetUserForm);
+  document.getElementById('admin-users-body').addEventListener('click', async (e) => {
+    const editId = e.target.dataset.auEdit, delId = e.target.dataset.auDel;
+    if (editId) {
+      const u = allUsers.find((x) => String(x.id) === String(editId));
+      if (!u) return;
+      document.getElementById('au-id').value = u.id;
+      document.getElementById('au-username').value = u.username;
+      document.getElementById('au-nama').value = u.nama_lengkap;
+      document.getElementById('au-email').value = u.email;
+      document.getElementById('au-role').value = u.role;
+      document.getElementById('au-induk').value = u.nomor_induk || '';
+      document.getElementById('au-kelas').value = u.kelas_id || '';
+      document.getElementById('au-telepon').value = u.telepon || '';
+      document.getElementById('au-password').value = '';
+      document.getElementById('au-form-title').textContent = 'Sunting Pengguna: ' + u.username;
+      document.getElementById('au-submit-btn').textContent = 'Perbarui pengguna';
+      document.getElementById('au-cancel-btn').hidden = false;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else if (delId) {
+      if (!confirm('Hapus pengguna ini?')) return;
+      const res = await api('/api/admin/users/' + delId, { method: 'DELETE' });
+      showAlert(document.getElementById('au-feedback'), res.ok, res.ok ? res.data.message : (res.data.error || 'Gagal menghapus.'));
+      if (res.ok) await loadAll();
+    }
+  });
+  document.getElementById('admin-user-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('au-id').value;
+    const payload = {
+      username: document.getElementById('au-username').value.trim(),
+      nama_lengkap: document.getElementById('au-nama').value.trim(),
+      email: document.getElementById('au-email').value.trim(),
+      role: document.getElementById('au-role').value,
+      nomor_induk: document.getElementById('au-induk').value.trim(),
+      kelas_id: document.getElementById('au-kelas').value || null,
+      telepon: document.getElementById('au-telepon').value.trim(),
+      password: document.getElementById('au-password').value,
+    };
+    const res = id
+      ? await api('/api/admin/users/' + id, { method: 'PUT', body: JSON.stringify(payload) })
+      : await api('/api/admin/users', { method: 'POST', body: JSON.stringify(payload) });
+    showAlert(document.getElementById('au-feedback'), res.ok, res.ok ? res.data.message : (res.data.error || 'Gagal menyimpan.'));
+    if (res.ok) { resetUserForm(); await loadAll(); }
+  });
+
+  // CRUD Kelas
+  function resetKelasForm() {
+    document.getElementById('ak-id').value = '';
+    document.getElementById('admin-kelas-form').reset();
+    document.getElementById('ak-form-title').textContent = 'Tambah Kelas Baru';
+    document.getElementById('ak-submit-btn').textContent = 'Simpan kelas';
+    document.getElementById('ak-cancel-btn').hidden = true;
+  }
+  document.getElementById('ak-cancel-btn').addEventListener('click', resetKelasForm);
+  document.getElementById('admin-kelas-body').addEventListener('click', async (e) => {
+    const editId = e.target.dataset.akEdit, delId = e.target.dataset.akDel;
+    if (editId) {
+      const k = allKelas.find((x) => String(x.id) === String(editId));
+      if (!k) return;
+      document.getElementById('ak-id').value = k.id;
+      document.getElementById('ak-nama').value = k.nama;
+      document.getElementById('ak-tingkat').value = k.tingkat;
+      document.getElementById('ak-jurusan').value = k.jurusan;
+      document.getElementById('ak-ruang').value = k.ruang;
+      document.getElementById('ak-kapasitas').value = k.kapasitas;
+      document.getElementById('ak-tahun').value = k.tahun_ajaran;
+      document.getElementById('ak-wali').value = k.wali_kelas_id || '';
+      document.getElementById('ak-form-title').textContent = 'Sunting Kelas: ' + k.nama;
+      document.getElementById('ak-submit-btn').textContent = 'Perbarui kelas';
+      document.getElementById('ak-cancel-btn').hidden = false;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else if (delId) {
+      if (!confirm('Hapus kelas ini?')) return;
+      const res = await api('/api/admin/kelas/' + delId, { method: 'DELETE' });
+      showAlert(document.getElementById('ak-feedback'), res.ok, res.ok ? res.data.message : (res.data.error || 'Gagal menghapus.'));
+      if (res.ok) await loadAll();
+    }
+  });
+  document.getElementById('admin-kelas-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('ak-id').value;
+    const payload = {
+      nama: document.getElementById('ak-nama').value.trim(),
+      tingkat: document.getElementById('ak-tingkat').value.trim(),
+      jurusan: document.getElementById('ak-jurusan').value.trim(),
+      ruang: document.getElementById('ak-ruang').value.trim(),
+      kapasitas: Number(document.getElementById('ak-kapasitas').value) || 32,
+      tahun_ajaran: document.getElementById('ak-tahun').value.trim(),
+      wali_kelas_id: document.getElementById('ak-wali').value || null,
+    };
+    const res = id
+      ? await api('/api/admin/kelas/' + id, { method: 'PUT', body: JSON.stringify(payload) })
+      : await api('/api/admin/kelas', { method: 'POST', body: JSON.stringify(payload) });
+    showAlert(document.getElementById('ak-feedback'), res.ok, res.ok ? res.data.message : (res.data.error || 'Gagal menyimpan kelas.'));
+    if (res.ok) { resetKelasForm(); await loadAll(); }
+  });
+
+  // CRUD Pelajaran
+  function resetPelajaranForm() {
+    document.getElementById('ap-id').value = '';
+    document.getElementById('admin-pelajaran-form').reset();
+    document.getElementById('ap-form-title').textContent = 'Tambah Mata Pelajaran';
+    document.getElementById('ap-submit-btn').textContent = 'Simpan pelajaran';
+    document.getElementById('ap-cancel-btn').hidden = true;
+  }
+  document.getElementById('ap-cancel-btn').addEventListener('click', resetPelajaranForm);
+  document.getElementById('admin-pelajaran-body').addEventListener('click', async (e) => {
+    const editId = e.target.dataset.apEdit, delId = e.target.dataset.apDel;
+    if (editId) {
+      const p = allPelajaran.find((x) => String(x.id) === String(editId));
+      if (!p) return;
+      document.getElementById('ap-id').value = p.id;
+      document.getElementById('ap-kode').value = p.kode;
+      document.getElementById('ap-nama').value = p.nama;
+      document.getElementById('ap-guru').value = p.guru_id || '';
+      document.getElementById('ap-kelas').value = p.kelas_id || '';
+      document.getElementById('ap-jadwal').value = p.jadwal || '';
+      document.getElementById('ap-sks').value = p.sks || 3;
+      document.getElementById('ap-deskripsi').value = p.deskripsi || '';
+      document.getElementById('ap-materi').value = p.materi || '';
+      document.getElementById('ap-form-title').textContent = 'Sunting Pelajaran: ' + p.kode;
+      document.getElementById('ap-submit-btn').textContent = 'Perbarui pelajaran';
+      document.getElementById('ap-cancel-btn').hidden = false;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else if (delId) {
+      if (!confirm('Hapus mata pelajaran ini?')) return;
+      const res = await api('/api/admin/pelajaran/' + delId, { method: 'DELETE' });
+      showAlert(document.getElementById('ap-feedback'), res.ok, res.ok ? res.data.message : (res.data.error || 'Gagal menghapus.'));
+      if (res.ok) await loadAll();
+    }
+  });
+  document.getElementById('admin-pelajaran-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('ap-id').value;
+    const payload = {
+      kode: document.getElementById('ap-kode').value.trim(),
+      nama: document.getElementById('ap-nama').value.trim(),
+      guru_id: document.getElementById('ap-guru').value || null,
+      kelas_id: document.getElementById('ap-kelas').value || null,
+      jadwal: document.getElementById('ap-jadwal').value.trim(),
+      sks: Number(document.getElementById('ap-sks').value) || 2,
+      deskripsi: document.getElementById('ap-deskripsi').value.trim(),
+      materi: document.getElementById('ap-materi').value.trim(),
+    };
+    const res = id
+      ? await api('/api/admin/pelajaran/' + id, { method: 'PUT', body: JSON.stringify(payload) })
+      : await api('/api/admin/pelajaran', { method: 'POST', body: JSON.stringify(payload) });
+    showAlert(document.getElementById('ap-feedback'), res.ok, res.ok ? res.data.message : (res.data.error || 'Gagal menyimpan pelajaran.'));
+    if (res.ok) { resetPelajaranForm(); await loadAll(); }
+  });
+
+  // Upload Logo Sekolah (Tanpa pengecekan ekstensi)
+  document.getElementById('admin-logo-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fileInput = document.getElementById('admin-logo-file');
+    const fb = document.getElementById('al-feedback');
+    if (!fileInput.files || !fileInput.files[0]) {
+      showAlert(fb, false, 'Pilih berkas logo terlebih dahulu.');
+      return;
+    }
+    const fd = new FormData();
+    fd.append('logo', fileInput.files[0]);
+    const res = await fetch('/api/admin/logo', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      showAlert(fb, false, data.error || 'Gagal mengunggah logo.');
+      return;
+    }
+    applySiteLogo(data.logo_url);
+    showAlert(fb, true, data.message || 'Logo website diperbarui.');
+    await loadAll();
+  });
+
+  document.getElementById('al-reset-btn').addEventListener('click', async () => {
+    const res = await api('/api/admin/logo/reset', { method: 'POST' });
+    const fb = document.getElementById('al-feedback');
+    if (!res.ok) { showAlert(fb, false, res.data.error || 'Gagal mereset logo.'); return; }
+    applySiteLogo('');
+    showAlert(fb, true, res.data.message || 'Logo dikembalikan ke bawaan.');
+  });
+
+  const user = await requireRoleSession('admin');
+  if (user) {
+    wireWorkspaceShell(user);
+    bindProfileForm(user, () => loadAll());
+    await loadAll();
+  }
+</script>
+</body>
+</html>

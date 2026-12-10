@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Akses Dibatasi: SMA Nawa Prakarsa</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/portal-app.css">
+</head>
+<body class="auth-page">
+  <header class="auth-header">
+    <div class="auth-header__inner">
+      <a class="brand-link" href="/"><span class="brand-mark" aria-hidden="true"></span>SMA Nawa Prakarsa</a>
+      <a class="btn btn--secondary btn--sm" href="/">Beranda Sekolah</a>
+    </div>
+  </header>
+  <main class="auth-body">
+    <section class="auth-box">
+      <span class="badge">HTTP 403 · Akses Ditolak</span>
+      <h1>Halaman Tidak Tersedia untuk Peran Anda</h1>
+      <p class="muted">Anda masuk dengan peran <strong>{{CURRENT_ROLE}}</strong>, sedangkan halaman ini hanya dapat diakses oleh akun peran <strong>{{REQUIRED_ROLE}}</strong>.</p>
+      <div class="btn-row">
+        <a class="btn btn--primary" href="{{HOME_URL}}">Kembali ke Portal {{CURRENT_ROLE}}</a>
+        <a class="btn btn--secondary" href="/">Beranda</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portal Guru: SMA Nawa Prakarsa</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/portal-app.css">
+</head>
+<body>
+<div class="ws-shell">
+  <aside id="ws-sidebar" class="ws-sidebar" aria-label="Menu Guru">
+    <div>
+      <div class="ws-brand">
+        <a class="brand-link" href="/"><span class="brand-mark" aria-hidden="true"></span>SMA Nawa Prakarsa</a>
+        <span class="ws-role-tag">Portal Guru</span>
+      </div>
+      <nav class="ws-nav">
+        <a href="#kelola-mapel" class="ws-nav__btn is-active" data-section="kelola-mapel" data-title="Kelola Mata Pelajaran">Kelola Pelajaran</a>
+        <a href="#direktori" class="ws-nav__btn" data-section="direktori" data-title="Direktori Kelas &amp; Pelajaran">Kelas &amp; Pencarian Mapel</a>
+        <a href="#profil" class="ws-nav__btn" data-section="profil" data-title="Profil Akun Guru">Profil Saya</a>
+      </nav>
+    </div>
+    <div class="ws-user">
+      <div class="ws-user__info">
+        <strong id="ws-user-name">Memuat...</strong>
+        <span id="ws-user-meta">-</span>
+      </div>
+      <button type="button" id="ws-logout-btn" class="btn btn--secondary btn--sm btn--full">Keluar akun</button>
+    </div>
+  </aside>
+
+  <main class="ws-main">
+    <header class="ws-topbar">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <button type="button" id="ws-mobile-toggle" class="btn btn--secondary btn--sm ws-mobile-toggle">Menu</button>
+        <div class="ws-topbar__title">
+          <h1 id="ws-page-title">Kelola Mata Pelajaran</h1>
+          <p>Tahun Pelajaran 2026/2027 · SMA Nawa Prakarsa</p>
+        </div>
+      </div>
+      <a class="btn btn--secondary btn--sm" href="/">Beranda Sekolah</a>
+    </header>
+
+    <div class="ws-content">
+      <!-- SECTION 1: CRUD PELAJARAN GURU -->
+      <section id="sec-kelola-mapel" class="ws-section">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-card__label">Pelajaran Diampu</span>
+            <strong class="kpi-card__val" id="gk-mapel">0</strong>
+            <span class="kpi-card__sub">Mata pelajaran aktif</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-card__label">Total Jam Pelajaran</span>
+            <strong class="kpi-card__val" id="gk-jp">0</strong>
+            <span class="kpi-card__sub">JP per minggu</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-card__label">Total Kelas Sekolah</span>
+            <strong class="kpi-card__val" id="gk-kelas">0</strong>
+            <span class="kpi-card__sub">Rombel aktif</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-card__label">Total Siswa Aktif</span>
+            <strong class="kpi-card__val" id="gk-siswa">0</strong>
+            <span class="kpi-card__sub">Angkatan terdaftar</span>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-card__head">
+            <div>
+              <h2 id="gp-form-title">Tambah Mata Pelajaran Baru</h2>
+              <p>Buat atau perbarui mata pelajaran beserta silabus materi untuk kelas yang Anda ajar.</p>
+            </div>
+          </div>
+          <form id="guru-pelajaran-form" class="form-grid">
+            <input type="hidden" id="gp-id">
+            <div class="form-row-2">
+              <div class="field"><label for="gp-kode">Kode Mata Pelajaran</label><input id="gp-kode" type="text" required placeholder="Contoh: TKJ-305"></div>
+              <div class="field"><label for="gp-nama">Nama Mata Pelajaran</label><input id="gp-nama" type="text" required placeholder="Contoh: Arsitektur Jaringan"></div>
+            </div>
+            <div class="form-row-2">
+              <div class="field"><label for="gp-kelas">Kelas Sasaran</label><select id="gp-kelas"></select></div>
+              <div class="field"><label for="gp-jadwal">Jadwal Mengajar</label><input id="gp-jadwal" type="text" placeholder="Contoh: Kamis, 08:00 - 09:30"></div>
+            </div>
+            <div class="form-row-2">
+              <div class="field"><label for="gp-sks">Jam Pelajaran (JP)</label><input id="gp-sks" type="number" min="1" max="10" value="3"></div>
+              <div class="field"><label for="gp-deskripsi">Deskripsi Singkat</label><input id="gp-deskripsi" type="text" placeholder="Ringkasan kompetensi pelajaran"></div>
+            </div>
+            <div class="field"><label for="gp-materi">Rincian Materi Pembelajaran</label><textarea id="gp-materi" placeholder="Modul 1: ..., Modul 2: ..."></textarea></div>
+            <div id="gp-feedback" class="alert" hidden role="status"></div>
+            <div class="btn-row">
+              <button type="submit" class="btn btn--primary" id="gp-submit-btn">Simpan pelajaran</button>
+              <button type="button" class="btn btn--secondary" id="gp-cancel-btn" hidden>Batal edit</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-card__head">
+            <div>
+              <h2>Daftar Pelajaran Anda</h2>
+              <p>Kelola seluruh mata pelajaran yang terdaftar di bawah pengampuan Anda.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Kode</th><th>Nama Pelajaran</th><th>Kelas</th><th>Jadwal</th><th>JP</th><th>Materi</th><th>Aksi</th></tr></thead>
+              <tbody id="guru-pelajaran-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 2: DIREKTORI KELAS & PENCARIAN MAPEL -->
+      <section id="sec-direktori" class="ws-section" hidden>
+        <div class="panel-card">
+          <div class="panel-card__head">
+            <div><h2>Pencarian Pelajaran Sekolah</h2><p>Cari daftar seluruh mata pelajaran lintas kelas.</p></div>
+          </div>
+          <form id="guru-search-form" class="search-bar">
+            <div class="field"><label for="guru-q">Kata Kunci</label><input id="guru-q" type="search" placeholder="Nama mapel, kode, atau kelas"></div>
+            <button type="submit" class="btn btn--primary">Cari pelajaran</button>
+            <button type="button" id="guru-reset-btn" class="btn btn--secondary">Semua</button>
+          </form>
+          <div id="guru-search-alert" class="alert" hidden role="status"></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Kode</th><th>Mata Pelajaran</th><th>Kelas</th><th>Guru</th><th>Jadwal</th><th>JP</th></tr></thead>
+              <tbody id="guru-all-mapel-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-card__head"><div><h2>Daftar Kelas Aktif</h2></div></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Kelas</th><th>Tingkat &amp; Jurusan</th><th>Ruang</th><th>Wali Kelas</th><th>Siswa</th><th>Mapel</th></tr></thead>
+              <tbody id="guru-kelas-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 3: PROFIL -->
+      <section id="sec-profil" class="ws-section" hidden>
+        <div class="panel-card">
+          <div class="panel-card__head">
+            <div><h2>Edit Profil Guru</h2><p id="prof-identity">Memuat identitas guru...</p></div>
+            <span class="badge badge--accent">Guru</span>
+          </div>
+          <form id="profile-form" class="form-grid">
+            <div class="form-row-2">
+              <div class="field"><label for="prof-nama">Nama Lengkap &amp; Gelar</label><input id="prof-nama" type="text" required></div>
+              <div class="field"><label for="prof-email">Email Sekolah</label><input id="prof-email" type="email" required></div>
+            </div>
+            <div class="form-row-2">
+              <div class="field"><label for="prof-telepon">Nomor Telepon</label><input id="prof-telepon" type="text"></div>
+              <div class="field"><label for="prof-alamat">Alamat</label><input id="prof-alamat" type="text"></div>
+            </div>
+            <div class="field"><label for="prof-bio">Bidang Pengajaran / Bio</label><textarea id="prof-bio"></textarea></div>
+            <div class="form-row-2">
+              <div class="field"><label for="prof-cur-pass">Kata Sandi Saat Ini</label><input id="prof-cur-pass" type="password" autocomplete="current-password"></div>
+              <div class="field"><label for="prof-new-pass">Kata Sandi Baru (minimal 6 karakter)</label><input id="prof-new-pass" type="password" autocomplete="new-password"></div>
+            </div>
+            <div id="prof-feedback" class="alert" hidden role="status"></div>
+            <div class="btn-row"><button type="submit" class="btn btn--primary">Simpan perubahan profil</button></div>
+          </form>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script type="module">
+  import { esc, api, showAlert, applySiteLogo, requireRoleSession, wireWorkspaceShell, bindProfileForm } from './assets/portal-app.js';
+
+  let myLessons = [];
+
+  function renderAllMapel(rows) {
+    document.getElementById('guru-all-mapel-body').innerHTML = (rows || []).map((p) => (
+      '<tr><td class="mono">' + esc(p.kode) + '</td><td><strong>' + esc(p.nama) + '</strong></td><td>' + esc(p.nama_kelas || '-') + '</td><td>' + esc(p.nama_guru || '-') + '</td><td>' + esc(p.jadwal || '-') + '</td><td>' + esc(p.sks) + '</td></tr>'
+    )).join('');
+  }
+
+  async function loadOverview() {
+    const res = await api('/api/public/overview');
+    if (!res.ok) return;
+    applySiteLogo(res.data.site_logo || '');
+    const kelas = res.data.kelas || [];
+    document.getElementById('gk-kelas').textContent = String(res.data.stats?.kelas || kelas.length);
+    document.getElementById('gk-siswa').textContent = String(res.data.stats?.siswa || 0);
+    document.getElementById('gp-kelas').innerHTML = '<option value="">-- Pilih Kelas --</option>' +
+      kelas.map((k) => '<option value="' + esc(k.id) + '">' + esc(k.nama) + ' (' + esc(k.ruang) + ')</option>').join('');
+    document.getElementById('guru-kelas-body').innerHTML = kelas.map((k) => (
+      '<tr><td><strong>' + esc(k.nama) + '</strong></td><td>Kelas ' + esc(k.tingkat) + ' · ' + esc(k.jurusan) + '</td><td>' + esc(k.ruang) + '</td><td>' + esc(k.wali_kelas_nama || '-') + '</td><td>' + esc(k.jumlah_siswa) + '</td><td>' + esc(k.jumlah_pelajaran) + '</td></tr>'
+    )).join('');
+    renderAllMapel(res.data.pelajaran || []);
+  }
+
+  async function loadGuruLessons() {
+    const res = await api('/api/guru/pelajaran');
+    if (!res.ok) return;
+    myLessons = res.data.pelajaran || [];
+    document.getElementById('gk-mapel').textContent = String(myLessons.length);
+    document.getElementById('gk-jp').textContent = String(myLessons.reduce((a, x) => a + Number(x.sks || 0), 0));
+    const body = document.getElementById('guru-pelajaran-body');
+    if (!myLessons.length) {
+      body.innerHTML = '<tr><td colspan="7" class="muted">Belum ada mata pelajaran yang Anda ampu.</td></tr>';
+      return;
+    }
+    body.innerHTML = myLessons.map((p) => (
+      '<tr>' +
+      '<td class="mono">' + esc(p.kode) + '</td>' +
+      '<td><strong>' + esc(p.nama) + '</strong><br><span class="muted" style="font-size:13px;">' + esc(p.deskripsi) + '</span></td>' +
+      '<td>' + esc(p.nama_kelas || '-') + '</td>' +
+      '<td>' + esc(p.jadwal || '-') + '</td>' +
+      '<td>' + esc(p.sks) + '</td>' +
+      '<td style="font-size:13px;">' + esc(p.materi) + '</td>' +
+      '<td class="tbl-actions">' +
+        '<button type="button" class="btn btn--secondary btn--sm" data-gp-edit="' + esc(p.id) + '">Edit</button>' +
+        '<button type="button" class="btn btn--danger btn--sm" data-gp-del="' + esc(p.id) + '">Hapus</button>' +
+      '</td></tr>'
+    )).join('');
+  }
+
+  function resetForm() {
+    document.getElementById('gp-id').value = '';
+    document.getElementById('guru-pelajaran-form').reset();
+    document.getElementById('gp-form-title').textContent = 'Tambah Mata Pelajaran Baru';
+    document.getElementById('gp-submit-btn').textContent = 'Simpan pelajaran';
+    document.getElementById('gp-cancel-btn').hidden = true;
+  }
+
+  document.getElementById('gp-cancel-btn').addEventListener('click', resetForm);
+  document.getElementById('guru-pelajaran-body').addEventListener('click', async (e) => {
+    const editId = e.target.dataset.gpEdit;
+    const delId = e.target.dataset.gpDel;
+    if (editId) {
+      const p = myLessons.find((x) => String(x.id) === String(editId));
+      if (!p) return;
+      document.getElementById('gp-id').value = p.id;
+      document.getElementById('gp-kode').value = p.kode;
+      document.getElementById('gp-nama').value = p.nama;
+      document.getElementById('gp-kelas').value = p.kelas_id || '';
+      document.getElementById('gp-jadwal').value = p.jadwal || '';
+      document.getElementById('gp-sks').value = p.sks || 3;
+      document.getElementById('gp-deskripsi').value = p.deskripsi || '';
+      document.getElementById('gp-materi').value = p.materi || '';
+      document.getElementById('gp-form-title').textContent = 'Sunting Pelajaran: ' + p.kode;
+      document.getElementById('gp-submit-btn').textContent = 'Perbarui pelajaran';
+      document.getElementById('gp-cancel-btn').hidden = false;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else if (delId) {
+      if (!confirm('Hapus mata pelajaran ini?')) return;
+      const res = await api('/api/guru/pelajaran/' + delId, { method: 'DELETE' });
+      showAlert(document.getElementById('gp-feedback'), res.ok, res.ok ? res.data.message : (res.data.error || 'Gagal menghapus.'));
+      if (res.ok) { await loadGuruLessons(); await loadOverview(); }
+    }
+  });
+
+  document.getElementById('guru-pelajaran-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('gp-id').value;
+    const payload = {
+      kode: document.getElementById('gp-kode').value.trim(),
+      nama: document.getElementById('gp-nama').value.trim(),
+      kelas_id: document.getElementById('gp-kelas').value || null,
+      jadwal: document.getElementById('gp-jadwal').value.trim(),
+      sks: Number(document.getElementById('gp-sks').value) || 2,
+      deskripsi: document.getElementById('gp-deskripsi').value.trim(),
+      materi: document.getElementById('gp-materi').value.trim(),
+    };
+    const res = id
+      ? await api('/api/guru/pelajaran/' + id, { method: 'PUT', body: JSON.stringify(payload) })
+      : await api('/api/guru/pelajaran', { method: 'POST', body: JSON.stringify(payload) });
+    showAlert(document.getElementById('gp-feedback'), res.ok, res.ok ? res.data.message : (res.data.error || 'Gagal menyimpan.'));
+    if (res.ok) { resetForm(); await loadGuruLessons(); await loadOverview(); }
+  });
+
+  document.getElementById('guru-search-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const q = document.getElementById('guru-q').value;
+    const res = await api('/api/pelajaran/search?q=' + encodeURIComponent(q));
+    const fb = document.getElementById('guru-search-alert');
+    if (!res.ok) { showAlert(fb, false, res.data.error || 'Galat pencarian.'); renderAllMapel([]); return; }
+    showAlert(fb, true, 'Ditemukan ' + res.data.count + ' hasil.');
+    renderAllMapel(res.data.results || []);
+  });
+
+  document.getElementById('guru-reset-btn').addEventListener('click', () => {
+    document.getElementById('guru-q').value = '';
+    document.getElementById('guru-search-alert').hidden = true;
+    loadOverview();
+  });
+
+  const user = await requireRoleSession('guru');
+  if (user) {
+    wireWorkspaceShell(user);
+    bindProfileForm(user, () => loadOverview());
+    await loadOverview();
+    await loadGuruLessons();
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "coined": "SMA Nawa Prakarsa",
+  "queries": [
+    {
+      "query": "\"Nawa Prakarsa\" sekolah",
+      "searched": true,
+      "collision": false,
+      "note": "No existing school uses the name Nawa Prakarsa; only a general Indonesian educational program term."
+    }
+  ]
+}
