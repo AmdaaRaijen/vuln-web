@@ -4,7 +4,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__) . '/config/env.php';
 
 /**
- * Mengembalikan koneksi PDO tunggal (SQLite bawaan atau MySQL via .env).
+ * Mengembalikan koneksi PDO tunggal (PostgreSQL bawaan via Docker, MySQL, atau SQLite via .env).
  */
 function getDb(): PDO
 {
@@ -13,7 +13,28 @@ function getDb(): PDO
         return $pdo;
     }
 
-    $driver = strtolower(envValue('DB_DRIVER', 'sqlite'));
+    $driver = strtolower(envValue('DB_DRIVER', 'pgsql'));
+    if ($driver === 'pgsql' || $driver === 'postgres' || $driver === 'postgresql') {
+        if (!extension_loaded('pdo_pgsql')) {
+            throw new RuntimeException('Ekstensi pdo_pgsql belum aktif. Pasang php8.3-pgsql atau aktifkan extension=pdo_pgsql pada php.ini.');
+        }
+
+        $host = envValue('DB_HOST', '127.0.0.1');
+        $port = envValue('DB_PORT', '5432');
+        $dbName = envValue('DB_NAME', 'school_lab');
+        $user = envValue('DB_USER', 'school_user');
+        $pass = envValue('DB_PASS', 'school_pass');
+        $dsn = "pgsql:host={$host};port={$port};dbname={$dbName}";
+
+        $pdo = new PDO($dsn, $user, $pass, [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        ]);
+        initSchemaPgsql($pdo);
+        seedIfEmpty($pdo);
+        return $pdo;
+    }
+
     if ($driver === 'mysql') {
         $host = envValue('DB_HOST', '127.0.0.1');
         $port = envValue('DB_PORT', '3306');
@@ -220,6 +241,86 @@ function initSchemaMysql(PDO $pdo): void
     ");
 }
 
+function initSchemaPgsql(PDO $pdo): void
+{
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS kelas (
+            id SERIAL PRIMARY KEY,
+            nama VARCHAR(64) NOT NULL UNIQUE,
+            tingkat VARCHAR(16) NOT NULL,
+            jurusan VARCHAR(100) NOT NULL,
+            ruang VARCHAR(64) NOT NULL,
+            kapasitas INTEGER NOT NULL DEFAULT 32,
+            tahun_ajaran VARCHAR(32) NOT NULL DEFAULT '2026/2027',
+            wali_kelas_id INTEGER NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS users (
+            id SERIAL PRIMARY KEY,
+            username VARCHAR(64) NOT NULL UNIQUE,
+            nama_lengkap VARCHAR(120) NOT NULL,
+            email VARCHAR(160) NOT NULL UNIQUE,
+            password_hash VARCHAR(255) NOT NULL,
+            role VARCHAR(16) NOT NULL CHECK (role IN ('admin', 'guru', 'siswa')),
+            nomor_induk VARCHAR(40) NOT NULL DEFAULT '',
+            kelas_id INTEGER NULL REFERENCES kelas(id) ON DELETE SET NULL,
+            telepon VARCHAR(32) NOT NULL DEFAULT '',
+            alamat VARCHAR(255) NOT NULL DEFAULT '',
+            bio TEXT NOT NULL DEFAULT '',
+            reset_token VARCHAR(128) NULL,
+            reset_expires TIMESTAMP NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS pelajaran (
+            id SERIAL PRIMARY KEY,
+            kode VARCHAR(32) NOT NULL UNIQUE,
+            nama VARCHAR(120) NOT NULL,
+            deskripsi TEXT NOT NULL DEFAULT '',
+            materi TEXT NOT NULL DEFAULT '',
+            jadwal VARCHAR(120) NOT NULL DEFAULT '',
+            sks INTEGER NOT NULL DEFAULT 2,
+            kelas_id INTEGER NULL REFERENCES kelas(id) ON DELETE SET NULL,
+            guru_id INTEGER NULL REFERENCES users(id) ON DELETE SET NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS sessions (
+            token VARCHAR(128) PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            expires_at TIMESTAMP NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS email_outbox (
+            id SERIAL PRIMARY KEY,
+            recipient_email VARCHAR(160) NOT NULL,
+            subject VARCHAR(255) NOT NULL,
+            body_text TEXT NOT NULL,
+            body_html TEXT NOT NULL,
+            reset_token VARCHAR(128) NOT NULL DEFAULT '',
+            transport_mode VARCHAR(32) NOT NULL DEFAULT 'lab_outbox',
+            status VARCHAR(32) NOT NULL DEFAULT 'sent',
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS audit_logs (
+            id SERIAL PRIMARY KEY,
+            actor_id INTEGER NULL,
+            actor_role VARCHAR(32) NOT NULL DEFAULT 'guest',
+            action VARCHAR(64) NOT NULL,
+            detail TEXT NOT NULL DEFAULT '',
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS settings (
+            setting_key VARCHAR(64) PRIMARY KEY,
+            setting_value TEXT NOT NULL DEFAULT ''
+        );
+    ");
+}
+
 function seedIfEmpty(PDO $pdo): void
 {
     $count = (int) $pdo->query("SELECT COUNT(*) FROM users")->fetchColumn();
@@ -228,7 +329,10 @@ function seedIfEmpty(PDO $pdo): void
     }
 
     // 0. Default settings
-    $pdo->prepare("INSERT INTO settings (setting_key, setting_value) VALUES ('site_logo', '')")->execute();
+    $hasLogo = (int) $pdo->query("SELECT COUNT(*) FROM settings WHERE setting_key = 'site_logo'")->fetchColumn();
+    if ($hasLogo === 0) {
+        $pdo->prepare("INSERT INTO settings (setting_key, setting_value) VALUES ('site_logo', '')")->execute();
+    }
 
     // 1. Seed Users (Admin & Guru first)
     $insertUser = $pdo->prepare("
