@@ -32,6 +32,8 @@ SHIELD_SYSLOG_ADDR="${SHIELD_SYSLOG_ADDR:-}"
 SHIELD_SYSLOG_PROTO="${SHIELD_SYSLOG_PROTO:-udp}"
 SHIELD_SYSLOG_FORMAT="${SHIELD_SYSLOG_FORMAT:-cef}"
 SHIELD_GZIP_SPILL="${SHIELD_GZIP_SPILL:-false}"
+TRUSTED_LB_CIDR="${TRUSTED_LB_CIDR:-}"
+REAL_IP_HEADER="${REAL_IP_HEADER:-X-Forwarded-For}"
 SHIELD_INSTALL_BIN="/usr/local/bin/anti-agentic-shield"
 SHIELD_LOG_DIR="/var/log/anti-agentic-shield"
 SHIELD_ACTIVE="false"
@@ -66,6 +68,8 @@ Opsi:
   --shield-metrics-port <port> Port localhost metrics Shield (default: 9090)
   --shield-syslog <host:port>  Alamat SIEM Syslog opsional (mis: 127.0.0.1:514)
   --shield-gzip-spill          Aktifkan mode tarpit gzip spill >2.1 MiB (untuk eksperimen lab)
+  --trusted-lb-cidr <cidr>     CIDR Load Balancer / Reverse Proxy terpercaya (mis: 10.0.0.0/8) untuk Nginx real_ip
+  --real-ip-header <header>    Header IP asli dari LB terpercaya (default: X-Forwarded-For, atau CF-Connecting-IP)
   -h, --help                   Tampilkan bantuan ini
 EOF
 }
@@ -163,6 +167,14 @@ while [[ $# -gt 0 ]]; do
     --shield-gzip-spill)
       SHIELD_GZIP_SPILL="true"
       shift
+      ;;
+    --trusted-lb-cidr)
+      TRUSTED_LB_CIDR="${2:?--trusted-lb-cidr membutuhkan nilai}"
+      shift 2
+      ;;
+    --real-ip-header)
+      REAL_IP_HEADER="${2:?--real-ip-header membutuhkan nilai}"
+      shift 2
       ;;
     -h|--help)
       usage
@@ -384,9 +396,18 @@ EOF
     return 0
   fi
 
+  local lb_realip_block=""
+  if [[ -n "${TRUSTED_LB_CIDR}" ]]; then
+    lb_realip_block="# Trusted Load Balancer / Reverse Proxy real client IP resolution
+set_real_ip_from ${TRUSTED_LB_CIDR};
+real_ip_header ${REAL_IP_HEADER};
+real_ip_recursive on;
+"
+  fi
+
   cat > "${server_snip}" <<EOF
 # Anti-Agentic Shield Sidecar v2 (Ultra-Lightweight Detection + High-Fidelity Mimicry + SIEM)
-# Stealthy RFC Link header tanpa kata kunci mencurigakan & tanpa buffering response body
+${lb_realip_block}# Stealthy RFC Link header tanpa kata kunci mencurigakan & tanpa buffering response body
 add_header X-App-Revision "2026.12.17-b4" always;
 add_header Link '</api/v1/system/meta>; rel="describedby"' always;
 
