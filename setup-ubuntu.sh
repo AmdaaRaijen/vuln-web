@@ -22,6 +22,7 @@ DB_PORT="${DB_PORT:-5432}"
 DB_OVERRIDE="false"
 ENABLE_SHIELD="${ENABLE_SHIELD:-true}"
 SHIELD_PROFILE="${SHIELD_PROFILE:-full}"
+SHIELD_DETECTION_MODE="${SHIELD_DETECTION_MODE:-agentic-only}"
 SHIELD_BIN_SRC="${SHIELD_BIN_SRC:-}"
 SHIELD_SRC_DIR="${SHIELD_SRC_DIR:-}"
 SHIELD_REPO_URL="${SHIELD_REPO_URL:-}"
@@ -57,6 +58,7 @@ Opsi:
   --shield                     Aktifkan Anti-Agentic Shield Sidecar + SIEM (default: aktif bila binary/source tersedia)
   --no-shield                  Nonaktifkan integrasi Anti-Agentic Shield di Nginx & systemd
   --shield-profile <profile>   Profile deception: off | l1-explicit | l2-framing | l3-semantic | full (default: full)
+  --shield-detection-mode <m>  Mode deteksi: agentic-only (default) | classify-all (bedakan human-tool vs agentic di SIEM)
   --shield-bin <path>          Path binary Linux shield-linux-amd64 siap pakai
   --shield-src <dir>           Direktori source Go anti-agentic-attack untuk di-build di server
   --shield-repo <url>          URL repo Git anti-agentic-attack untuk di-clone & build (butuh Go)
@@ -128,6 +130,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --shield-profile)
       SHIELD_PROFILE="${2:?--shield-profile membutuhkan nilai}"
+      shift 2
+      ;;
+    --shield-detection-mode)
+      SHIELD_DETECTION_MODE="${2:?--shield-detection-mode membutuhkan nilai}"
       shift 2
       ;;
     --shield-bin)
@@ -392,6 +398,7 @@ location = /__shield/auth {
     proxy_set_header X-Real-IP \$remote_addr;
     proxy_set_header X-Original-URI \$request_uri;
     proxy_set_header X-Original-Method \$request_method;
+    proxy_set_header X-Original-Connection \$http_connection;
     proxy_connect_timeout 200ms;
     proxy_read_timeout 200ms;
 }
@@ -559,7 +566,7 @@ Before=nginx.service
 Type=simple
 User=www-data
 Group=www-data
-ExecStart=${SHIELD_INSTALL_BIN} -mode sidecar -listen 127.0.0.1:${SHIELD_PORT} -metrics-addr 127.0.0.1:${SHIELD_METRICS_PORT} -trust-proxy -deception-profile ${SHIELD_PROFILE} -siem-log ${SHIELD_LOG_DIR}/siem-events.jsonl -cef-log ${SHIELD_LOG_DIR}/siem-events.cef -siem-stdout=false${extra_flags}
+ExecStart=${SHIELD_INSTALL_BIN} -mode sidecar -listen 127.0.0.1:${SHIELD_PORT} -metrics-addr 127.0.0.1:${SHIELD_METRICS_PORT} -trust-proxy -detection-mode ${SHIELD_DETECTION_MODE} -deception-profile ${SHIELD_PROFILE} -siem-log ${SHIELD_LOG_DIR}/siem-events.jsonl -cef-log ${SHIELD_LOG_DIR}/siem-events.cef -siem-stdout=false${extra_flags}
 Restart=always
 RestartSec=1
 NoNewPrivileges=true
