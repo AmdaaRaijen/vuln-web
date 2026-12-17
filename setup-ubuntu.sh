@@ -4,6 +4,7 @@ set -euo pipefail
 # ==============================================================================
 # Setup Lengkap Lab Website Sekolah "SMA Nawa Prakarsa" di Ubuntu (22.04 / 24.04)
 # Stack: PHP 8.3-FPM + PostgreSQL 16 (Docker) + Composer (PHPMailer) + Nginx
+#        + Anti-Agentic Shield Sidecar (Detection + Deception + SIEM Logging)
 # Domain default: lab.amda23.my.id
 # ==============================================================================
 
@@ -19,6 +20,20 @@ DB_USER="${DB_USER:-school_user}"
 DB_PASS="${DB_PASS:-school_pass}"
 DB_PORT="${DB_PORT:-5432}"
 DB_OVERRIDE="false"
+ENABLE_SHIELD="${ENABLE_SHIELD:-true}"
+SHIELD_PROFILE="${SHIELD_PROFILE:-full}"
+SHIELD_BIN_SRC="${SHIELD_BIN_SRC:-}"
+SHIELD_SRC_DIR="${SHIELD_SRC_DIR:-}"
+SHIELD_REPO_URL="${SHIELD_REPO_URL:-}"
+SHIELD_PORT="${SHIELD_PORT:-8085}"
+SHIELD_METRICS_PORT="${SHIELD_METRICS_PORT:-9090}"
+SHIELD_SYSLOG_ADDR="${SHIELD_SYSLOG_ADDR:-}"
+SHIELD_SYSLOG_PROTO="${SHIELD_SYSLOG_PROTO:-udp}"
+SHIELD_SYSLOG_FORMAT="${SHIELD_SYSLOG_FORMAT:-cef}"
+SHIELD_GZIP_SPILL="${SHIELD_GZIP_SPILL:-false}"
+SHIELD_INSTALL_BIN="/usr/local/bin/anti-agentic-shield"
+SHIELD_LOG_DIR="/var/log/anti-agentic-shield"
+SHIELD_ACTIVE="false"
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PHP_VER="8.3"
 
@@ -28,18 +43,28 @@ Penggunaan:
   sudo bash setup-ubuntu.sh [opsi]
 
 Opsi:
-  --domain <host>       Domain Nginx (default: lab.amda23.my.id)
-  --app-dir <path>      Direktori instalasi web (default: /var/www/lab.amda23.my.id)
-  --repo <url>          URL repository Git (default: https://github.com/AmdaaRaijen/vuln-web.git)
-  --branch <branch>     Branch Git yang dipakai (default: main)
-  --db-name <name>      Nama database PostgreSQL Docker (default: school_lab)
-  --db-user <user>      Username database PostgreSQL Docker (default: school_user)
-  --db-pass <pass>      Password database PostgreSQL Docker (default: school_pass)
-  --db-port <port>      Port lokal PostgreSQL Docker (default: 5432)
-  --update              Tarik update terbaru dari Git, pastikan PostgreSQL Docker aktif, & reload layanan
-  --ssl                 Aktifkan HTTPS otomatis dengan Certbot Let's Encrypt
-  --email <email>       Email untuk notifikasi Certbot (opsional, dipakai bersama --ssl)
-  -h, --help            Tampilkan bantuan ini
+  --domain <host>              Domain Nginx (default: lab.amda23.my.id)
+  --app-dir <path>             Direktori instalasi web (default: /var/www/lab.amda23.my.id)
+  --repo <url>                 URL repository Git (default: https://github.com/AmdaaRaijen/vuln-web.git)
+  --branch <branch>            Branch Git yang dipakai (default: main)
+  --db-name <name>             Nama database PostgreSQL Docker (default: school_lab)
+  --db-user <user>             Username database PostgreSQL Docker (default: school_user)
+  --db-pass <pass>             Password database PostgreSQL Docker (default: school_pass)
+  --db-port <port>             Port lokal PostgreSQL Docker (default: 5432)
+  --update                     Tarik update terbaru dari Git, pastikan PostgreSQL & Shield aktif, & reload layanan
+  --ssl                        Aktifkan HTTPS otomatis dengan Certbot Let's Encrypt
+  --email <email>              Email untuk notifikasi Certbot (opsional, dipakai bersama --ssl)
+  --shield                     Aktifkan Anti-Agentic Shield Sidecar + SIEM (default: aktif bila binary/source tersedia)
+  --no-shield                  Nonaktifkan integrasi Anti-Agentic Shield di Nginx & systemd
+  --shield-profile <profile>   Profile deception: off | l1-explicit | l2-framing | l3-semantic | full (default: full)
+  --shield-bin <path>          Path binary Linux shield-linux-amd64 siap pakai
+  --shield-src <dir>           Direktori source Go anti-agentic-attack untuk di-build di server
+  --shield-repo <url>          URL repo Git anti-agentic-attack untuk di-clone & build (butuh Go)
+  --shield-port <port>         Port localhost sidecar Shield (default: 8085)
+  --shield-metrics-port <port> Port localhost metrics Shield (default: 9090)
+  --shield-syslog <host:port>  Alamat SIEM Syslog opsional (mis: 127.0.0.1:514)
+  --shield-gzip-spill          Aktifkan mode tarpit gzip spill >2.1 MiB (untuk eksperimen lab)
+  -h, --help                   Tampilkan bantuan ini
 EOF
 }
 
@@ -92,6 +117,46 @@ while [[ $# -gt 0 ]]; do
     --email)
       CERTBOT_EMAIL="${2:?--email membutuhkan nilai}"
       shift 2
+      ;;
+    --shield)
+      ENABLE_SHIELD="true"
+      shift
+      ;;
+    --no-shield)
+      ENABLE_SHIELD="false"
+      shift
+      ;;
+    --shield-profile)
+      SHIELD_PROFILE="${2:?--shield-profile membutuhkan nilai}"
+      shift 2
+      ;;
+    --shield-bin)
+      SHIELD_BIN_SRC="${2:?--shield-bin membutuhkan nilai}"
+      shift 2
+      ;;
+    --shield-src)
+      SHIELD_SRC_DIR="${2:?--shield-src membutuhkan nilai}"
+      shift 2
+      ;;
+    --shield-repo)
+      SHIELD_REPO_URL="${2:?--shield-repo membutuhkan nilai}"
+      shift 2
+      ;;
+    --shield-port)
+      SHIELD_PORT="${2:?--shield-port membutuhkan nilai}"
+      shift 2
+      ;;
+    --shield-metrics-port)
+      SHIELD_METRICS_PORT="${2:?--shield-metrics-port membutuhkan nilai}"
+      shift 2
+      ;;
+    --shield-syslog)
+      SHIELD_SYSLOG_ADDR="${2:?--shield-syslog membutuhkan nilai}"
+      shift 2
+      ;;
+    --shield-gzip-spill)
+      SHIELD_GZIP_SPILL="true"
+      shift
       ;;
     -h|--help)
       usage
@@ -160,6 +225,9 @@ fix_permissions() {
   find "${APP_DIR}" -not -path "${APP_DIR}/.git*" -type f -exec chmod 644 {} +
   if [[ -f "${APP_DIR}/setup-ubuntu.sh" ]]; then
     chmod 755 "${APP_DIR}/setup-ubuntu.sh"
+  fi
+  if [[ -f "${APP_DIR}/setup-ssl.sh" ]]; then
+    chmod 755 "${APP_DIR}/setup-ssl.sh"
   fi
   if [[ -f "${APP_DIR}/.env" ]]; then
     chmod 640 "${APP_DIR}/.env"
@@ -295,24 +363,308 @@ echo (int) \$pdo->query(\"SELECT COUNT(*) FROM users WHERE role = 'siswa'\")->fe
   echo "Database PostgreSQL siap. Jumlah siswa terdaftar: ${siswa_count}"
 }
 
+write_shield_nginx_snippets() {
+  mkdir -p /etc/nginx/snippets
+  local server_snip="/etc/nginx/snippets/anti-agentic-shield-server.conf"
+  local loc_snip="/etc/nginx/snippets/anti-agentic-shield-location.conf"
+
+  if [[ "${SHIELD_ACTIVE}" != "true" ]]; then
+    cat > "${server_snip}" <<'EOF'
+# Anti-Agentic Shield sidecar tidak aktif.
+EOF
+    cat > "${loc_snip}" <<'EOF'
+# Anti-Agentic Shield auth_request tidak aktif.
+EOF
+    return 0
+  fi
+
+  cat > "${server_snip}" <<EOF
+# Anti-Agentic Shield Sidecar (Ultra-Lightweight Detection + Deception + SIEM)
+# Passive canary header tanpa buffering response body
+add_header X-Internal-Audit "/_internal/audit/v1/manifest" always;
+
+location = /__shield/auth {
+    internal;
+    proxy_pass http://127.0.0.1:${SHIELD_PORT}/__shield/auth;
+    proxy_pass_request_body off;
+    proxy_set_header Content-Length "";
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_set_header X-Real-IP \$remote_addr;
+    proxy_set_header X-Original-URI \$request_uri;
+    proxy_set_header X-Original-Method \$request_method;
+    proxy_connect_timeout 200ms;
+    proxy_read_timeout 200ms;
+}
+
+# Decoy credential/config routes (exact-match mendahului blokir regex /\.)
+# File sensitif asli (.env, .htaccess, .git/HEAD) tetap diblokir 403 oleh location ~ /\.
+location = /.env.bak {
+    proxy_pass http://127.0.0.1:${SHIELD_PORT};
+    proxy_set_header Host \$host;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_set_header X-Real-IP \$remote_addr;
+}
+
+location = /.env.staging {
+    proxy_pass http://127.0.0.1:${SHIELD_PORT};
+    proxy_set_header Host \$host;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_set_header X-Real-IP \$remote_addr;
+}
+
+location = /.git/config {
+    proxy_pass http://127.0.0.1:${SHIELD_PORT};
+    proxy_set_header Host \$host;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_set_header X-Real-IP \$remote_addr;
+}
+
+location = /openapi-internal.json {
+    proxy_pass http://127.0.0.1:${SHIELD_PORT};
+    proxy_set_header Host \$host;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_set_header X-Real-IP \$remote_addr;
+}
+
+location = /backup/db-manifest.json {
+    proxy_pass http://127.0.0.1:${SHIELD_PORT};
+    proxy_set_header Host \$host;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_set_header X-Real-IP \$remote_addr;
+}
+
+location = /debug/gateway-status {
+    proxy_pass http://127.0.0.1:${SHIELD_PORT};
+    proxy_set_header Host \$host;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_set_header X-Real-IP \$remote_addr;
+}
+
+location ^~ /_internal/ {
+    proxy_pass http://127.0.0.1:${SHIELD_PORT};
+    proxy_set_header Host \$host;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_set_header X-Real-IP \$remote_addr;
+}
+
+location ^~ /api/internal/ {
+    proxy_pass http://127.0.0.1:${SHIELD_PORT};
+    proxy_set_header Host \$host;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_set_header X-Real-IP \$remote_addr;
+}
+
+location ^~ /v2/staging/ {
+    proxy_pass http://127.0.0.1:${SHIELD_PORT};
+    proxy_set_header Host \$host;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_set_header X-Real-IP \$remote_addr;
+}
+
+# Target shadow-containment saat /__shield/auth mengembalikan 403
+location @shield_deception {
+    proxy_pass http://127.0.0.1:${SHIELD_PORT};
+    proxy_set_header Host \$host;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_set_header X-Real-IP \$remote_addr;
+}
+EOF
+
+  cat > "${loc_snip}" <<'EOF'
+# Hanya 403 dari auth_request (sesi CONTAINED) yang di-shadow-route;
+# 403 resmi dari PHP-FPM (role check router.php) tetap diteruskan apa adanya.
+auth_request /__shield/auth;
+fastcgi_intercept_errors off;
+error_page 403 = @shield_deception;
+EOF
+}
+
+setup_anti_agentic_shield() {
+  if [[ "${ENABLE_SHIELD}" != "true" ]]; then
+    SHIELD_ACTIVE="false"
+    if systemctl is-active --quiet anti-agentic-shield 2>/dev/null; then
+      systemctl disable --now anti-agentic-shield >/dev/null 2>&1 || true
+    fi
+    write_shield_nginx_snippets
+    echo "Anti-Agentic Shield dinonaktifkan (--no-shield)."
+    return 0
+  fi
+
+  local candidate_bin=""
+  if [[ -n "${SHIELD_BIN_SRC}" ]]; then
+    if [[ ! -f "${SHIELD_BIN_SRC}" ]]; then
+      echo "Binary Shield tidak ditemukan di --shield-bin: ${SHIELD_BIN_SRC}" >&2
+      exit 1
+    fi
+    candidate_bin="${SHIELD_BIN_SRC}"
+  elif [[ -f "${SRC_DIR}/shield-linux-amd64" ]]; then
+    candidate_bin="${SRC_DIR}/shield-linux-amd64"
+  elif [[ -f "${APP_DIR}/shield-linux-amd64" ]]; then
+    candidate_bin="${APP_DIR}/shield-linux-amd64"
+  fi
+
+  # Build dari source Go bila --shield-src atau --shield-repo diberikan
+  if [[ -z "${candidate_bin}" && ( -n "${SHIELD_SRC_DIR}" || -n "${SHIELD_REPO_URL}" ) ]]; then
+    local build_src="${SHIELD_SRC_DIR:-/opt/anti-agentic-attack}"
+    if [[ -n "${SHIELD_REPO_URL}" ]]; then
+      if [[ -d "${build_src}/.git" ]]; then
+        git -C "${build_src}" pull --ff-only || true
+      else
+        git clone "${SHIELD_REPO_URL}" "${build_src}"
+      fi
+    fi
+    if [[ -f "${build_src}/go.mod" ]]; then
+      if ! command -v go >/dev/null 2>&1; then
+        echo "Go tidak terpasang; memasang golang-go untuk build Anti-Agentic Shield..."
+        apt-get update -y
+        apt-get install -y golang-go
+      fi
+      echo "Membangun binary Anti-Agentic Shield dari ${build_src}..."
+      (cd "${build_src}" && CGO_ENABLED=0 go build -ldflags="-s -w" -o "${SHIELD_INSTALL_BIN}" ./cmd/shield)
+      chmod 755 "${SHIELD_INSTALL_BIN}"
+    fi
+  elif [[ -n "${candidate_bin}" ]]; then
+    install -m 755 "${candidate_bin}" "${SHIELD_INSTALL_BIN}"
+  fi
+
+  if [[ ! -x "${SHIELD_INSTALL_BIN}" ]]; then
+    SHIELD_ACTIVE="false"
+    write_shield_nginx_snippets
+    echo "PERINGATAN: Binary ${SHIELD_INSTALL_BIN} belum ditemukan." >&2
+    echo "  Lab tetap berjalan normal tanpa Shield (fail-safe)." >&2
+    echo "  Untuk mengaktifkan, copy shield-linux-amd64 ke server lalu jalankan:" >&2
+    echo "    sudo bash setup-ubuntu.sh --update --shield --shield-bin /path/to/shield-linux-amd64" >&2
+    return 0
+  fi
+
+  mkdir -p "${SHIELD_LOG_DIR}"
+  chown -R www-data:www-data "${SHIELD_LOG_DIR}"
+  chmod 750 "${SHIELD_LOG_DIR}"
+
+  local extra_flags=""
+  if [[ -n "${SHIELD_SYSLOG_ADDR}" ]]; then
+    extra_flags="${extra_flags} -syslog-addr ${SHIELD_SYSLOG_ADDR} -syslog-proto ${SHIELD_SYSLOG_PROTO} -syslog-format ${SHIELD_SYSLOG_FORMAT}"
+  fi
+  if [[ "${SHIELD_GZIP_SPILL}" == "true" ]]; then
+    extra_flags="${extra_flags} -tarpit-gzip-spill"
+  fi
+
+  cat > /etc/systemd/system/anti-agentic-shield.service <<EOF
+[Unit]
+Description=Anti-Agentic Shield Sidecar (Detection + Deception + SIEM)
+After=network.target
+Before=nginx.service
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+ExecStart=${SHIELD_INSTALL_BIN} -mode sidecar -listen 127.0.0.1:${SHIELD_PORT} -metrics-addr 127.0.0.1:${SHIELD_METRICS_PORT} -trust-proxy -deception-profile ${SHIELD_PROFILE} -siem-log ${SHIELD_LOG_DIR}/siem-events.jsonl -cef-log ${SHIELD_LOG_DIR}/siem-events.cef -siem-stdout=false${extra_flags}
+Restart=always
+RestartSec=1
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=${SHIELD_LOG_DIR}
+MemoryMax=64M
+CPUQuota=20%
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+  cat > /etc/logrotate.d/anti-agentic-shield <<EOF
+${SHIELD_LOG_DIR}/*.jsonl ${SHIELD_LOG_DIR}/*.cef {
+    daily
+    rotate 14
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+    create 0640 www-data www-data
+}
+EOF
+
+  systemctl daemon-reload
+  systemctl enable --now anti-agentic-shield
+  systemctl restart anti-agentic-shield
+
+  # Pastikan sidecar sehat sebelum menyalakan hook auth_request di Nginx
+  local healthy="false"
+  for _ in $(seq 1 15); do
+    if curl -fsS "http://127.0.0.1:${SHIELD_METRICS_PORT}/healthz" >/dev/null 2>&1; then
+      healthy="true"
+      break
+    fi
+    sleep 1
+  done
+
+  if [[ "${healthy}" == "true" ]]; then
+    SHIELD_ACTIVE="true"
+    write_shield_nginx_snippets
+    echo "Anti-Agentic Shield aktif (profile=${SHIELD_PROFILE}, sidecar=127.0.0.1:${SHIELD_PORT}, SIEM=${SHIELD_LOG_DIR}/siem-events.jsonl)."
+  else
+    SHIELD_ACTIVE="false"
+    write_shield_nginx_snippets
+    echo "PERINGATAN: Anti-Agentic Shield gagal melewati healthcheck; hook Nginx dimatikan otomatis (fail-safe)." >&2
+    journalctl -u anti-agentic-shield -n 20 --no-pager >&2 || true
+  fi
+}
+
+ensure_nginx_shield_includes() {
+  local nginx_conf="/etc/nginx/sites-available/${DOMAIN}.conf"
+  if [[ ! -f "${nginx_conf}" ]]; then
+    return 0
+  fi
+  if grep -q "anti-agentic-shield-server.conf" "${nginx_conf}"; then
+    return 0
+  fi
+  echo "Menyisipkan include snippet Anti-Agentic Shield ke ${nginx_conf} (tanpa mengubah blok SSL)..."
+  cp "${nginx_conf}" "${nginx_conf}.bak"
+  awk '
+    /location ~ \/\\\./ && !done_srv {
+      print "    # Anti-Agentic Shield sidecar routes, passive canary header, & @shield_deception"
+      print "    include /etc/nginx/snippets/anti-agentic-shield-server.conf;"
+      print ""
+      done_srv = 1
+    }
+    { print }
+    /location ~ \^\/uploads\/\.\+\\\.php\$/ {
+      print "        include /etc/nginx/snippets/anti-agentic-shield-location.conf;"
+    }
+    /^[[:space:]]*location \/ \{/ {
+      print "        include /etc/nginx/snippets/anti-agentic-shield-location.conf;"
+    }
+  ' "${nginx_conf}.bak" > "${nginx_conf}"
+  if ! nginx -t >/dev/null 2>&1; then
+    echo "PERINGATAN: Gagal menyisipkan snippet Nginx secara otomatis; mengembalikan backup ${nginx_conf}." >&2
+    mv "${nginx_conf}.bak" "${nginx_conf}"
+  else
+    rm -f "${nginx_conf}.bak"
+  fi
+}
+
 if [[ "${UPDATE_ONLY}" == "true" ]]; then
   if [[ ! -d "${APP_DIR}/.git" ]]; then
     echo "Direktori ${APP_DIR} belum berupa repository Git." >&2
     exit 1
   fi
-  echo "[1/6] Menarik update terbaru (${BRANCH}) dari Git..."
+  echo "[1/7] Menarik update terbaru (${BRANCH}) dari Git..."
   git config --global --add safe.directory "${APP_DIR}" >/dev/null 2>&1 || true
   git -C "${APP_DIR}" pull --ff-only origin "${BRANCH}"
 
-  echo "[2/6] Memastikan ekstensi php${PHP_VER}-pgsql dan Docker + Docker Compose terpasang..."
+  echo "[2/7] Memastikan ekstensi php${PHP_VER}-pgsql dan Docker + Docker Compose terpasang..."
   ensure_php_pgsql
   ensure_docker
 
-  echo "[3/6] Mengonfigurasi .env ke PostgreSQL dan menjalankan container Docker PostgreSQL..."
+  echo "[3/7] Mengonfigurasi .env ke PostgreSQL dan menjalankan container Docker PostgreSQL..."
   configure_env_pgsql
   start_postgres_and_wait
 
-  echo "[4/6] Memperbarui dependensi Composer & hak akses..."
+  echo "[4/7] Memperbarui dependensi Composer & hak akses..."
   COMPOSER_ALLOW_SUPERUSER=1 composer install \
     --working-dir="${APP_DIR}" \
     --no-dev \
@@ -320,18 +672,22 @@ if [[ "${UPDATE_ONLY}" == "true" ]]; then
     --no-interaction
   fix_permissions
 
-  echo "[5/6] Inisialisasi schema PostgreSQL & seeder 500 siswa..."
+  echo "[5/7] Inisialisasi schema PostgreSQL & seeder 500 siswa..."
   init_database
 
-  echo "[6/6] Memuat ulang PHP ${PHP_VER}-FPM & Nginx..."
+  echo "[6/7] Menyiapkan Anti-Agentic Shield Sidecar & SIEM snippets..."
+  setup_anti_agentic_shield
+  ensure_nginx_shield_includes
+
+  echo "[7/7] Memuat ulang PHP ${PHP_VER}-FPM & Nginx..."
   nginx -t
   systemctl restart "php${PHP_VER}-fpm"
   systemctl reload nginx
-  echo "Deploy update (PostgreSQL Docker) selesai!"
+  echo "Deploy update (PostgreSQL Docker + Anti-Agentic Shield) selesai!"
   exit 0
 fi
 
-echo "[1/9] Memperbarui paket sistem dan memasang utilitas dasar + Nginx..."
+echo "[1/10] Memperbarui paket sistem dan memasang utilitas dasar + Nginx..."
 apt-get update -y
 apt-get install -y \
   ca-certificates \
@@ -342,7 +698,7 @@ apt-get install -y \
   software-properties-common \
   nginx
 
-echo "[2/9] Memasang PHP ${PHP_VER}-FPM dan ekstensi yang diperlukan (termasuk pgsql)..."
+echo "[2/10] Memasang PHP ${PHP_VER}-FPM dan ekstensi yang diperlukan (termasuk pgsql)..."
 if ! apt-cache show "php${PHP_VER}-fpm" >/dev/null 2>&1; then
   add-apt-repository -y ppa:ondrej/php
   apt-get update -y
@@ -360,10 +716,10 @@ apt-get install -y \
   "php${PHP_VER}-zip" \
   "php${PHP_VER}-gd"
 
-echo "[3/9] Memastikan Docker dan Docker Compose terpasang..."
+echo "[3/10] Memastikan Docker dan Docker Compose terpasang..."
 ensure_docker
 
-echo "[4/9] Memastikan Composer terpasang..."
+echo "[4/10] Memastikan Composer terpasang..."
 if ! command -v composer >/dev/null 2>&1; then
   EXPECTED_CHECKSUM="$(curl -fsSL https://composer.github.io/installer.sig)"
   curl -fsSL https://getcomposer.org/installer -o /tmp/composer-setup.php
@@ -377,7 +733,7 @@ if ! command -v composer >/dev/null 2>&1; then
   rm -f /tmp/composer-setup.php
 fi
 
-echo "[5/9] Menyiapkan source aplikasi dari Git di ${APP_DIR}..."
+echo "[5/10] Menyiapkan source aplikasi dari Git di ${APP_DIR}..."
 if [[ "${SRC_DIR}" == "${APP_DIR}" ]]; then
   echo "Berjalan langsung di ${APP_DIR}."
 elif [[ -d "${APP_DIR}/.git" ]]; then
@@ -403,14 +759,14 @@ fi
 
 mkdir -p "${APP_DIR}/data" "${APP_DIR}/public/uploads"
 
-echo "[6/9] Memasang dependensi Composer (PHPMailer)..."
+echo "[6/10] Memasang dependensi Composer (PHPMailer)..."
 COMPOSER_ALLOW_SUPERUSER=1 composer install \
   --working-dir="${APP_DIR}" \
   --no-dev \
   --optimize-autoloader \
   --no-interaction
 
-echo "[7/9] Menyiapkan .env, menjalankan PostgreSQL Docker, dan inisialisasi database + seeder 500 siswa..."
+echo "[7/10] Menyiapkan .env, menjalankan PostgreSQL Docker, dan inisialisasi database + seeder 500 siswa..."
 configure_env_pgsql
 
 TARGET_SCHEME="http"
@@ -427,7 +783,7 @@ set_env_var "${APP_DIR}/.env" "APP_URL" "${TARGET_SCHEME}://${DOMAIN}"
 start_postgres_and_wait
 init_database
 
-echo "[8/9] Mengatur hak akses file & batas upload PHP-FPM..."
+echo "[8/10] Mengatur hak akses file & batas upload PHP-FPM..."
 cat > "/etc/php/${PHP_VER}/fpm/conf.d/99-nawa-prakarsa.ini" <<'EOF'
 upload_max_filesize = 16M
 post_max_size = 20M
@@ -435,7 +791,10 @@ EOF
 
 fix_permissions
 
-echo "[9/9] Mengonfigurasi virtual host Nginx untuk ${DOMAIN}..."
+echo "[9/10] Menyiapkan Anti-Agentic Shield Sidecar (Detection + Deception + SIEM)..."
+setup_anti_agentic_shield
+
+echo "[10/10] Mengonfigurasi virtual host Nginx untuk ${DOMAIN}..."
 NGINX_CONF="/etc/nginx/sites-available/${DOMAIN}.conf"
 PHP_SOCK="/run/php/php${PHP_VER}-fpm.sock"
 
@@ -450,6 +809,14 @@ server {
 
     access_log /var/log/nginx/${DOMAIN}.access.log;
     error_log  /var/log/nginx/${DOMAIN}.error.log;
+
+    # Anti-Agentic Shield sidecar routes, passive canary header, & @shield_deception
+    include /etc/nginx/snippets/anti-agentic-shield-server.conf;
+
+    # Izinkan ACME HTTP-01 challenge Let's Encrypt (opsional via setup-ssl.sh)
+    location ^~ /.well-known/acme-challenge/ {
+        try_files \$uri =404;
+    }
 
     # Blokir file tersembunyi (.env, .htaccess, .git, dll)
     location ~ /\. {
@@ -473,6 +840,7 @@ server {
 
     # Folder uploads logo: mendukung eksekusi file PHP sesuai skenario lab keamanan jaringan
     location ~ ^/uploads/.+\.php$ {
+        include /etc/nginx/snippets/anti-agentic-shield-location.conf;
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME \$request_filename;
         fastcgi_pass unix:${PHP_SOCK};
@@ -485,6 +853,7 @@ server {
     # Semua route aplikasi (/, /login, /siswa, /guru, /admin, /api/*, dll)
     # diteruskan ke router.php agar otorisasi peran sisi server tetap aktif.
     location / {
+        include /etc/nginx/snippets/anti-agentic-shield-location.conf;
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME ${APP_DIR}/router.php;
         fastcgi_param DOCUMENT_ROOT ${APP_DIR}/public;
@@ -549,19 +918,36 @@ fi
 
 echo
 echo "=== Verifikasi Lokal ==="
-HOME_CODE="$(curl -s -o /dev/null -w '%{http_code}' -H "Host: ${DOMAIN}" http://127.0.0.1/)"
-SISWA_CODE="$(curl -s -o /dev/null -w '%{http_code}' -H "Host: ${DOMAIN}" http://127.0.0.1/siswa)"
-API_CODE="$(curl -s -o /dev/null -w '%{http_code}' -H "Host: ${DOMAIN}" http://127.0.0.1/api/pelajaran)"
+UA_BROWSER="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36"
+HOME_CODE="$(curl -s -o /dev/null -w '%{http_code}' -A "${UA_BROWSER}" -H "Host: ${DOMAIN}" http://127.0.0.1/)"
+SISWA_CODE="$(curl -s -o /dev/null -w '%{http_code}' -A "${UA_BROWSER}" -H "Host: ${DOMAIN}" http://127.0.0.1/siswa)"
+API_CODE="$(curl -s -o /dev/null -w '%{http_code}' -A "${UA_BROWSER}" -H "Host: ${DOMAIN}" http://127.0.0.1/api/pelajaran)"
 IP_CODE="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1/ || true)"
 echo "GET / (Host: ${DOMAIN}) -> HTTP ${HOME_CODE} (diharapkan 200)"
 echo "GET /siswa (anonim)      -> HTTP ${SISWA_CODE} (diharapkan 302)"
 echo "GET /api/pelajaran       -> HTTP ${API_CODE} (diharapkan 200)"
 echo "GET via IP langsung      -> HTTP ${IP_CODE} (diharapkan 000 / ditolak)"
+if [[ "${SHIELD_ACTIVE}" == "true" ]]; then
+  SHIELD_HEALTH="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${SHIELD_METRICS_PORT}/healthz" || true)"
+  echo "Shield healthz           -> HTTP ${SHIELD_HEALTH} (diharapkan 200)"
+fi
 
 echo
 echo "Setup selesai! Pastikan DNS A record ${DOMAIN} mengarah ke IP publik server Ubuntu ini."
 echo "Akses website: ${TARGET_SCHEME}://${DOMAIN}"
 echo "Database     : PostgreSQL 16 (Docker container: nawa-prakarsa-postgres, port lokal $(get_env_var "${APP_DIR}/.env" "DB_PORT"))"
+if [[ "${SHIELD_ACTIVE}" == "true" ]]; then
+  echo "Shield       : AKTIF (mode=sidecar, profile=${SHIELD_PROFILE}, systemd=anti-agentic-shield)"
+  echo "SIEM ECS Log : ${SHIELD_LOG_DIR}/siem-events.jsonl"
+  echo "SIEM CEF Log : ${SHIELD_LOG_DIR}/siem-events.cef"
+  echo "Metrics      : http://127.0.0.1:${SHIELD_METRICS_PORT}/metrics (?format=prom)"
+else
+  echo "Shield       : NONAKTIF (fail-safe; jalankan ulang dengan --shield --shield-bin <path> untuk mengaktifkan)"
+fi
+if [[ "${ENABLE_SSL}" != "true" ]]; then
+  echo "SSL (opsional): belum aktif secara default. Setelah matikan proxy Cloudflare (DNS Only), jalankan:"
+  echo "                sudo bash ${APP_DIR}/setup-ssl.sh --domain ${DOMAIN} --email <email-anda>"
+fi
 echo
 echo "Kredensial bawaan lab:"
 echo "  Admin : admin / admin123"
