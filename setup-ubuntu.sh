@@ -846,8 +846,16 @@ server {
         deny all;
     }
 
-    # Aset statis langsung dilayani oleh Nginx
-    location ^~ /assets/ {
+    # JS bundles dilaporkan secara pasif ke Shield (mendeteksi AG-208 JS-to-API pivot oleh agen non-browser)
+    location ~ ^/assets/.+\.js$ {
+        include /etc/nginx/snippets/anti-agentic-shield-location.conf;
+        try_files \$uri =404;
+        expires 7d;
+        add_header Cache-Control "public, max-age=604800";
+    }
+
+    # Aset statis lain (CSS, gambar, font) langsung dilayani oleh Nginx tanpa overhead
+    location /assets/ {
         try_files \$uri =404;
         expires 7d;
         add_header Cache-Control "public, max-age=604800";
