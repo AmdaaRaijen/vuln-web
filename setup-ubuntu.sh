@@ -35,9 +35,19 @@ SHIELD_GZIP_SPILL="${SHIELD_GZIP_SPILL:-false}"
 SHIELD_MIMIC_CONFIG="${SHIELD_MIMIC_CONFIG:-}"
 TRUSTED_LB_CIDR="${TRUSTED_LB_CIDR:-}"
 REAL_IP_HEADER="${REAL_IP_HEADER:-X-Forwarded-For}"
+ENABLE_CONSOLE="${ENABLE_CONSOLE:-false}"
+CONSOLE_BIN_SRC="${CONSOLE_BIN_SRC:-}"
+CONSOLE_LISTEN="${CONSOLE_LISTEN:-127.0.0.1:9443}"
+CONSOLE_ALLOW_CIDRS="${CONSOLE_ALLOW_CIDRS:-}"
+CONSOLE_TLS_CERT="${CONSOLE_TLS_CERT:-}"
+CONSOLE_TLS_KEY="${CONSOLE_TLS_KEY:-}"
 SHIELD_INSTALL_BIN="/usr/local/bin/anti-agentic-shield"
+CONSOLE_INSTALL_BIN="/usr/local/bin/anti-agentic-console"
+SHIELD_ETC_DIR="/etc/anti-agentic-shield"
 SHIELD_LOG_DIR="/var/log/anti-agentic-shield"
+CONSOLE_LOG_DIR="/var/log/anti-agentic-console"
 SHIELD_ACTIVE="false"
+CONSOLE_ACTIVE="false"
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PHP_VER="8.3"
 
@@ -72,6 +82,13 @@ Opsi:
   --shield-mimic-config <file> File JSON opsional untuk kustomisasi Shadow Twin (selain auto-learning)
   --trusted-lb-cidr <cidr>     CIDR Load Balancer / Reverse Proxy terpercaya (mis: 10.0.0.0/8) untuk Nginx real_ip
   --real-ip-header <header>    Header IP asli dari LB terpercaya (default: X-Forwarded-For, atau CF-Connecting-IP)
+  --console                    Aktifkan Web Management Console terpisah (default: nonaktif; bind 127.0.0.1:9443)
+  --no-console                 Nonaktifkan Web Management Console
+  --console-bin <path>         Path binary console-linux-amd64 siap pakai
+  --console-listen <addr>      Alamat listen Console (default: 127.0.0.1:9443; non-loopback wajib allow-cidrs + TLS)
+  --console-allow-cidrs <list> Daftar IP/CIDR whitelist Console (default-deny, mis: 1.2.3.4/32)
+  --console-tls-cert <path>    Path cert TLS Console (wajib jika --console-listen non-loopback)
+  --console-tls-key <path>     Path key TLS Console (wajib jika --console-listen non-loopback)
   -h, --help                   Tampilkan bantuan ini
 EOF
 }
@@ -180,6 +197,34 @@ while [[ $# -gt 0 ]]; do
       ;;
     --real-ip-header)
       REAL_IP_HEADER="${2:?--real-ip-header membutuhkan nilai}"
+      shift 2
+      ;;
+    --console)
+      ENABLE_CONSOLE="true"
+      shift
+      ;;
+    --no-console)
+      ENABLE_CONSOLE="false"
+      shift
+      ;;
+    --console-bin)
+      CONSOLE_BIN_SRC="${2:?--console-bin membutuhkan nilai}"
+      shift 2
+      ;;
+    --console-listen)
+      CONSOLE_LISTEN="${2:?--console-listen membutuhkan nilai}"
+      shift 2
+      ;;
+    --console-allow-cidrs)
+      CONSOLE_ALLOW_CIDRS="${2:?--console-allow-cidrs membutuhkan nilai}"
+      shift 2
+      ;;
+    --console-tls-cert)
+      CONSOLE_TLS_CERT="${2:?--console-tls-cert membutuhkan nilai}"
+      shift 2
+      ;;
+    --console-tls-key)
+      CONSOLE_TLS_KEY="${2:?--console-tls-key membutuhkan nilai}"
       shift 2
       ;;
     -h|--help)
@@ -602,6 +647,18 @@ setup_anti_agentic_shield() {
     extra_flags="${extra_flags} -mimic-config ${SHIELD_MIMIC_CONFIG}"
   fi
 
+  # Siapkan direktori token internal (0750 root:www-data) untuk Control API
+  mkdir -p "${SHIELD_ETC_DIR}"
+  chown root:www-data "${SHIELD_ETC_DIR}"
+  chmod 750 "${SHIELD_ETC_DIR}"
+  local ctrl_token_file="${SHIELD_ETC_DIR}/control.token"
+  if [[ ! -f "${ctrl_token_file}" ]]; then
+    openssl rand -hex 32 > "${ctrl_token_file}" 2>/dev/null || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "${ctrl_token_file}"
+    chown root:www-data "${ctrl_token_file}"
+    chmod 640 "${ctrl_token_file}"
+  fi
+  extra_flags="${extra_flags} -control-token-file ${ctrl_token_file}"
+
   # Auto-Learning Shadow Twin warmup against local Nginx (otomatis adaptasi ke web target)
   local warmup_scheme="http"
   if [[ -f "/etc/nginx/sites-available/${DOMAIN}.conf" ]] && grep -q "listen 443" "/etc/nginx/sites-available/${DOMAIN}.conf"; then
@@ -671,6 +728,113 @@ EOF
     write_shield_nginx_snippets
     echo "PERINGATAN: Anti-Agentic Shield gagal melewati healthcheck; hook Nginx dimatikan otomatis (fail-safe)." >&2
     journalctl -u anti-agentic-shield -n 20 --no-pager >&2 || true
+  fi
+
+  setup_anti_agentic_console
+}
+
+setup_anti_agentic_console() {
+  if [[ "${ENABLE_CONSOLE}" != "true" ]]; then
+    CONSOLE_ACTIVE="false"
+    if systemctl is-active --quiet anti-agentic-console 2>/dev/null; then
+      systemctl disable --now anti-agentic-console >/dev/null 2>&1 || true
+    fi
+    return 0
+  fi
+
+  if [[ -n "${CONSOLE_BIN_SRC}" ]]; then
+    if [[ ! -f "${CONSOLE_BIN_SRC}" ]]; then
+      echo "Binary Console tidak ditemukan di --console-bin: ${CONSOLE_BIN_SRC}" >&2
+      exit 1
+    fi
+    install -m 755 "${CONSOLE_BIN_SRC}" "${CONSOLE_INSTALL_BIN}"
+  fi
+
+  if [[ ! -x "${CONSOLE_INSTALL_BIN}" ]]; then
+    CONSOLE_ACTIVE="false"
+    echo "PERINGATAN: Binary ${CONSOLE_INSTALL_BIN} belum ditemukan; Console tidak dijalankan." >&2
+    return 0
+  fi
+
+  # Buat user unprivileged khusus console (terpisah dari shield, hanya grup www-data read-only)
+  if ! id -u shield-console >/dev/null 2>&1; then
+    useradd --system --no-create-home --shell /usr/sbin/nologin --groups www-data shield-console
+  fi
+
+  mkdir -p "${CONSOLE_LOG_DIR}"
+  chown shield-console:shield-console "${CONSOLE_LOG_DIR}"
+  chmod 750 "${CONSOLE_LOG_DIR}"
+
+  local admin_token_file="${SHIELD_ETC_DIR}/console-admin.token"
+  if [[ ! -f "${admin_token_file}" ]]; then
+    "${CONSOLE_INSTALL_BIN}" -generate-token "${admin_token_file}"
+    chown shield-console:root "${admin_token_file}"
+    chmod 600 "${admin_token_file}"
+  fi
+
+  local console_flags="-listen ${CONSOLE_LISTEN} -admin-token-file ${admin_token_file} -control-token-file ${SHIELD_ETC_DIR}/control.token -shield-url http://127.0.0.1:${SHIELD_METRICS_PORT} -siem-log ${SHIELD_LOG_DIR}/siem-events.jsonl -audit-log ${CONSOLE_LOG_DIR}/audit.jsonl"
+  if [[ -n "${CONSOLE_ALLOW_CIDRS}" ]]; then
+    console_flags="${console_flags} -allow-cidrs ${CONSOLE_ALLOW_CIDRS}"
+  fi
+  if [[ -n "${CONSOLE_TLS_CERT}" && -n "${CONSOLE_TLS_KEY}" ]]; then
+    if [[ ! -f "${CONSOLE_TLS_CERT}" || ! -f "${CONSOLE_TLS_KEY}" ]]; then
+      echo "File TLS console tidak ditemukan: ${CONSOLE_TLS_CERT} / ${CONSOLE_TLS_KEY}" >&2
+      exit 1
+    fi
+    # Salin cert/key ke direktori internal agar user least-privilege shield-console dapat membacanya tanpa akses root ke /etc/letsencrypt
+    install -o shield-console -g root -m 644 "${CONSOLE_TLS_CERT}" "${SHIELD_ETC_DIR}/console-tls.crt"
+    install -o shield-console -g root -m 600 "${CONSOLE_TLS_KEY}" "${SHIELD_ETC_DIR}/console-tls.key"
+    console_flags="${console_flags} -tls-cert ${SHIELD_ETC_DIR}/console-tls.crt -tls-key ${SHIELD_ETC_DIR}/console-tls.key"
+  fi
+
+  cat > /etc/logrotate.d/anti-agentic-console <<EOF
+${CONSOLE_LOG_DIR}/*.jsonl {
+    daily
+    rotate 14
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+    create 0640 shield-console shield-console
+}
+EOF
+
+  cat > /etc/systemd/system/anti-agentic-console.service <<EOF
+[Unit]
+Description=Anti-Agentic Shield Management Console (Zero-Trust Control Plane)
+After=network.target anti-agentic-shield.service
+
+[Service]
+Type=simple
+User=shield-console
+Group=www-data
+ExecStart=${CONSOLE_INSTALL_BIN} ${console_flags}
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadOnlyPaths=${SHIELD_LOG_DIR}
+ReadWritePaths=${CONSOLE_LOG_DIR}
+MemoryMax=32M
+CPUQuota=10%
+LimitNOFILE=1024
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+  systemctl daemon-reload
+  systemctl enable --now anti-agentic-console
+  systemctl restart anti-agentic-console
+  if systemctl is-active --quiet anti-agentic-console; then
+    CONSOLE_ACTIVE="true"
+    echo "Anti-Agentic Console aktif (listen=${CONSOLE_LISTEN}, allow=${CONSOLE_ALLOW_CIDRS:-127.0.0.1/32}, admin-token=${admin_token_file})."
+  else
+    CONSOLE_ACTIVE="false"
+    echo "PERINGATAN: anti-agentic-console gagal start (cek journalctl -u anti-agentic-console)." >&2
   fi
 }
 
@@ -1011,6 +1175,11 @@ if [[ "${SHIELD_ACTIVE}" == "true" ]]; then
   echo "Metrics      : http://127.0.0.1:${SHIELD_METRICS_PORT}/metrics (?format=prom)"
 else
   echo "Shield       : NONAKTIF (fail-safe; jalankan ulang dengan --shield --shield-bin <path> untuk mengaktifkan)"
+fi
+if [[ "${CONSOLE_ACTIVE}" == "true" ]]; then
+  echo "Console      : AKTIF (listen=${CONSOLE_LISTEN}, allow=${CONSOLE_ALLOW_CIDRS:-127.0.0.1/32}, systemd=anti-agentic-console)"
+  echo "Console Token: ${SHIELD_ETC_DIR}/console-admin.token (lihat dengan: sudo cat ${SHIELD_ETC_DIR}/console-admin.token)"
+  echo "Console Audit: ${CONSOLE_LOG_DIR}/audit.jsonl"
 fi
 if [[ "${ENABLE_SSL}" != "true" ]]; then
   echo "SSL (opsional): belum aktif secara default. Setelah matikan proxy Cloudflare (DNS Only), jalankan:"
