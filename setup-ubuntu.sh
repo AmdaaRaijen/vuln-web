@@ -32,6 +32,7 @@ SHIELD_SYSLOG_ADDR="${SHIELD_SYSLOG_ADDR:-}"
 SHIELD_SYSLOG_PROTO="${SHIELD_SYSLOG_PROTO:-udp}"
 SHIELD_SYSLOG_FORMAT="${SHIELD_SYSLOG_FORMAT:-cef}"
 SHIELD_GZIP_SPILL="${SHIELD_GZIP_SPILL:-false}"
+SHIELD_MIMIC_CONFIG="${SHIELD_MIMIC_CONFIG:-}"
 TRUSTED_LB_CIDR="${TRUSTED_LB_CIDR:-}"
 REAL_IP_HEADER="${REAL_IP_HEADER:-X-Forwarded-For}"
 SHIELD_INSTALL_BIN="/usr/local/bin/anti-agentic-shield"
@@ -68,6 +69,7 @@ Opsi:
   --shield-metrics-port <port> Port localhost metrics Shield (default: 9090)
   --shield-syslog <host:port>  Alamat SIEM Syslog opsional (mis: 127.0.0.1:514)
   --shield-gzip-spill          Aktifkan mode tarpit gzip spill >2.1 MiB (untuk eksperimen lab)
+  --shield-mimic-config <file> File JSON opsional untuk kustomisasi Shadow Twin (selain auto-learning)
   --trusted-lb-cidr <cidr>     CIDR Load Balancer / Reverse Proxy terpercaya (mis: 10.0.0.0/8) untuk Nginx real_ip
   --real-ip-header <header>    Header IP asli dari LB terpercaya (default: X-Forwarded-For, atau CF-Connecting-IP)
   -h, --help                   Tampilkan bantuan ini
@@ -167,6 +169,10 @@ while [[ $# -gt 0 ]]; do
     --shield-gzip-spill)
       SHIELD_GZIP_SPILL="true"
       shift
+      ;;
+    --shield-mimic-config)
+      SHIELD_MIMIC_CONFIG="${2:?--shield-mimic-config membutuhkan nilai}"
+      shift 2
       ;;
     --trusted-lb-cidr)
       TRUSTED_LB_CIDR="${2:?--trusted-lb-cidr membutuhkan nilai}"
@@ -592,6 +598,16 @@ setup_anti_agentic_shield() {
   if [[ "${SHIELD_GZIP_SPILL}" == "true" ]]; then
     extra_flags="${extra_flags} -tarpit-gzip-spill"
   fi
+  if [[ -n "${SHIELD_MIMIC_CONFIG}" && -f "${SHIELD_MIMIC_CONFIG}" ]]; then
+    extra_flags="${extra_flags} -mimic-config ${SHIELD_MIMIC_CONFIG}"
+  fi
+
+  # Auto-Learning Shadow Twin warmup against local Nginx (otomatis adaptasi ke web target)
+  local warmup_scheme="http"
+  if [[ -f "/etc/nginx/sites-available/${DOMAIN}.conf" ]] && grep -q "listen 443" "/etc/nginx/sites-available/${DOMAIN}.conf"; then
+    warmup_scheme="https"
+  fi
+  extra_flags="${extra_flags} -warmup-url ${warmup_scheme}://127.0.0.1 -warmup-host ${DOMAIN}"
 
   cat > /etc/systemd/system/anti-agentic-shield.service <<EOF
 [Unit]
