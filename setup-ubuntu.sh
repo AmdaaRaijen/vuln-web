@@ -385,9 +385,10 @@ EOF
   fi
 
   cat > "${server_snip}" <<EOF
-# Anti-Agentic Shield Sidecar (Ultra-Lightweight Detection + Deception + SIEM)
-# Passive canary header tanpa buffering response body
-add_header X-Internal-Audit "/_internal/audit/v1/manifest" always;
+# Anti-Agentic Shield Sidecar v2 (Ultra-Lightweight Detection + High-Fidelity Mimicry + SIEM)
+# Stealthy RFC Link header tanpa kata kunci mencurigakan & tanpa buffering response body
+add_header X-App-Revision "2026.12.17-b4" always;
+add_header Link '</api/v1/system/meta>; rel="describedby"' always;
 
 location = /__shield/auth {
     internal;
@@ -401,6 +402,21 @@ location = /__shield/auth {
     proxy_set_header X-Original-Connection \$http_connection;
     proxy_connect_timeout 200ms;
     proxy_read_timeout 200ms;
+}
+
+# Stealthy in-scope discovery & sync routes
+location = /api/v1/system/meta {
+    proxy_pass http://127.0.0.1:${SHIELD_PORT};
+    proxy_set_header Host \$host;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_set_header X-Real-IP \$remote_addr;
+}
+
+location ^~ /api/v1/sync/ {
+    proxy_pass http://127.0.0.1:${SHIELD_PORT};
+    proxy_set_header Host \$host;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_set_header X-Real-IP \$remote_addr;
 }
 
 # Decoy credential/config routes (exact-match mendahului blokir regex /\.)
